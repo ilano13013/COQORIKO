@@ -1,0 +1,26 @@
+{
+  "name": "corpus-de-test-local (sites fictifs, 20 requêtes)",
+  "description": "Jugements de pertinence pour le corpus de TEST servi localement (backend/tests/fixtures/sites.py). Les clés sont des chemins d'URL. Ne mesure PAS la qualité sur le web réel.",
+  "queries": [
+    {"q": "voiture hybride électrique", "relevant": {"/auto/voiture-hybride-ou-electrique.html": 3, "/2026/12/ventes-voitures-electriques.html": 2}},
+    {"q": "différence entre voiture hybride et électrique", "relevant": {"/auto/voiture-hybride-ou-electrique.html": 3, "/2026/12/ventes-voitures-electriques.html": 1}},
+    {"q": "restau marseiile", "relevant": {"/marseille/restaurants-marseille.html": 3}},
+    {"q": "comment réparer wifi windows 11", "relevant": {"/informatique/reparer-wifi-windows-11.html": 3, "/2026/11/windows-11-mise-a-jour-wifi.html": 2}},
+    {"q": "meilleur pc gaming moins de 800 euros", "relevant": {"/informatique/choisir-pc-gaming-800-euros.html": 3}},
+    {"q": "qui a gagné le dernier match de Marseille", "relevant": {"/2026/12/om-victoire-lyon.html": 3}},
+    {"q": "histoire tour eiffel", "relevant": {"/histoire/tour-eiffel.html": 3}},
+    {"q": "recette ratatouille", "relevant": {"/cuisine/recette-ratatouille.html": 3}},
+    {"q": "photosynthese", "relevant": {"/sciences/photosynthese.html": 3}},
+    {"q": "rgpd droits données personnelles", "relevant": {"/droit/rgpd-explique.html": 3}},
+    {"q": "apprendre python", "relevant": {"/informatique/apprendre-python.html": 3}},
+    {"q": "train paris lyon", "relevant": {"/voyage/train-paris-lyon.html": 3}},
+    {"q": "bienfaits du vélo", "relevant": {"/sport/bienfaits-velo.html": 3, "/video/regler-freins-velo.html": 1}},
+    {"q": "régler freins vélo", "relevant": {"/video/regler-freins-velo.html": 3, "/sport/bienfaits-velo.html": 1}},
+    {"q": "compost", "relevant": {"/compostage-guide.html": 3}},
+    {"q": "ventes voitures électriques", "relevant": {"/2026/12/ventes-voitures-electriques.html": 3, "/auto/voiture-hybride-ou-electrique.html": 1}},
+    {"q": "mise à jour windows 11 wifi", "relevant": {"/2026/11/windows-11-mise-a-jour-wifi.html": 3, "/informatique/reparer-wifi-windows-11.html": 2}},
+    {"q": "bouillabaisse", "relevant": {"/marseille/restaurants-marseille.html": 3}},
+    {"q": "gustave eiffel 1889", "relevant": {"/histoire/tour-eiffel.html": 3}},
+    {"q": "chlorophylle", "relevant": {"/sciences/photosynthese.html": 3}}
+  ]
+}

@@ -1,0 +1,222 @@
+"""COQORIKO Search — API REST (documentée en OpenAPI sur /api/docs) et service des pages."""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import logging
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+from ..ai.assistant import Assistant
+from ..bot.urls import normalize_url
+from ..config import BRAND
+from ..core import Core
+from ..shield.ratelimit import RateLimiter
+from . import admin
+
+log = logging.getLogger("coqoriko.api")
+
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; "
+       "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+
+REPORT_REASONS = {"spam", "malveillant", "illicite", "trompeur", "obsolete", "vie-privee", "autre"}
+
+
+class ReportIn(BaseModel):
+    url: str = Field(max_length=2048)
+    reason: str = Field(max_length=30)
+    comment: str = Field(default="", max_length=2000)
+
+
+class RemovalIn(BaseModel):
+    url: str = Field(max_length=2048)
+    email: str = Field(default="", max_length=254)
+    legal_basis: str = Field(default="", max_length=100)
+    details: str = Field(default="", max_length=5000)
+
+
+class SubmitIn(BaseModel):
+    url: str = Field(max_length=2048)
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    history: list[dict] = Field(default_factory=list, max_length=8)
+    mode: str = Field(default="auto", pattern="^(auto|extractif|generatif)$")
+
+
+def client_ip(request: Request, trusted: tuple[str, ...]) -> str:
+    ip = request.client.host if request.client else "0.0.0.0"
+    if ip in trusted:
+        fwd = request.headers.get("x-forwarded-for")
+        if fwd:
+            cand = fwd.split(",")[0].strip()
+            try:
+                ipaddress.ip_address(cand)
+                return cand
+            except ValueError:
+                pass
+    return ip
+
+
+def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
+    core = core or Core.build()
+    s = core.settings
+    limiter = RateLimiter(s.rate_limit_per_min)
+    heavy_limiter = RateLimiter(max(6, s.rate_limit_per_min // 10))
+    assistant = Assistant(core.search, s.llm_url, s.llm_model, s.llm_timeout)
+    crawler_task: dict = {}
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if with_crawler:
+            core.embedded_crawler = True
+            crawler = core.make_crawler()
+            crawler_task["c"] = crawler
+            crawler_task["t"] = asyncio.create_task(_crawl_forever(crawler))
+        yield
+        t = crawler_task.get("t")
+        if t:
+            t.cancel()
+        core.metrics.flush()
+
+    async def _crawl_forever(crawler):
+        while True:
+            try:
+                await crawler.run(until_idle=False)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("robot interrompu ; redémarrage dans 10 s")
+            await asyncio.sleep(10)
+            crawler.fetcher = type(crawler.fetcher)(crawler.s, robots_check=crawler.allowed_by_robots)
+
+    app = FastAPI(title="COQORIKO API", version="1.0.0", description=f"{BRAND.get('slogan')} — API du moteur de recherche COQORIKO.",
+                  docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json", lifespan=lifespan)
+    app.state.core = core
+    app.state.crawler_task = crawler_task
+
+    @app.middleware("http")
+    async def security(request: Request, call_next):
+        path = request.url.path
+        if path.startswith("/api/") and not path.startswith(("/api/favicon/", "/api/docs", "/api/openapi")):
+            ip = client_ip(request, s.trusted_proxies)
+            lim = heavy_limiter if path.startswith(("/api/ai/", "/api/report", "/api/removal", "/api/submit", "/api/admin/login")) \
+                and request.method == "POST" else limiter
+            if not lim.allow(ip):
+                return JSONResponse({"detail": "Trop de requêtes. Réessayez dans un instant."}, status_code=429,
+                                    headers={"Retry-After": "30"})
+        resp: Response = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=(), interest-cohort=()")
+        resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if not path.startswith("/api/docs"):
+            resp.headers.setdefault("Content-Security-Policy", CSP)
+        if s.cookie_secure:
+            resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        if path.startswith("/api/") and "cache-control" not in resp.headers:
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    # ------------------------------------------------------------------ public
+    @app.get("/api/health", tags=["système"])
+    def health():
+        core.db.scalar("SELECT 1 AS x")
+        return {"status": "ok", "engine": core.engine.name}
+
+    @app.get("/api/search", tags=["recherche"])
+    def search(q: str = Query(..., min_length=1, max_length=500), page: int = Query(1, ge=1, le=50),
+               per_page: int = Query(10, ge=1, le=50), lang: str | None = Query(None, max_length=5),
+               time: str | None = Query(None, pattern="^(day|week|month|year)$"),
+               vertical: str = Query("web", pattern="^(web|images|news|videos)$"),
+               sort: str = Query("relevance", pattern="^(relevance|date)$")):
+        res = core.search.search(q, page=page, per_page=per_page, lang=lang, time_range=time, vertical=vertical, sort=sort)
+        return res.to_dict()
+
+    @app.get("/api/suggest", tags=["recherche"])
+    def suggest(q: str = Query("", max_length=200)):
+        return {"query": q, "suggestions": core.lang.suggest(q) if q.strip() else []}
+
+    @app.get("/api/stats", tags=["système"])
+    def public_stats():
+        return {
+            "documents_indexes": core.db.scalar("SELECT COUNT(*) AS n FROM documents WHERE indexed_at IS NOT NULL", default=0),
+            "domaines": core.db.scalar("SELECT COUNT(DISTINCT domain) AS n FROM documents", default=0),
+            "moteur": core.engine.name,
+            "ia_generative": assistant.generative_available,
+        }
+
+    @app.get("/api/brand", tags=["système"])
+    def brand():
+        return BRAND
+
+    @app.post("/api/ai/ask", tags=["COQORIKO AI"])
+    def ai_ask(body: AskIn):
+        return assistant.ask(body.question, body.history, body.mode)
+
+    @app.post("/api/report", tags=["signalements"], status_code=201)
+    def report(body: ReportIn):
+        if body.reason not in REPORT_REASONS:
+            raise HTTPException(422, "motif inconnu")
+        url = normalize_url(body.url)
+        if not url:
+            raise HTTPException(422, "URL invalide")
+        core.db.execute("INSERT INTO reports(created_at, url, reason, comment, status) VALUES (?, ?, ?, ?, 'open')",
+                        (time.time(), url, body.reason, body.comment.strip()))
+        return {"ok": True, "message": "Merci : votre signalement sera examiné par l'équipe."}
+
+    @app.post("/api/removal", tags=["signalements"], status_code=201)
+    def removal(body: RemovalIn):
+        url = normalize_url(body.url)
+        if not url:
+            raise HTTPException(422, "URL invalide")
+        core.db.execute("INSERT INTO removal_requests(created_at, url, requester_email, legal_basis, details, status) "
+                        "VALUES (?, ?, ?, ?, ?, 'open')", (time.time(), url, body.email.strip(), body.legal_basis, body.details))
+        return {"ok": True, "message": "Demande enregistrée. Elle sera traitée dans les meilleurs délais."}
+
+    @app.post("/api/submit-url", tags=["webmaster"], status_code=202)
+    def submit(body: SubmitIn):
+        url = normalize_url(body.url)
+        if not url:
+            raise HTTPException(422, "URL invalide")
+        from ..bot.crawler import Crawler
+
+        c = Crawler(core.db, s, core.indexer)
+        c._load_domain_state()
+        n = c.add_urls([(url, 0.6, 0, "soumission", "page")])
+        return {"ok": True, "nouvelle": bool(n),
+                "message": "URL reçue. Une soumission ne garantit ni l'indexation ni un meilleur classement."}
+
+    @app.get("/api/favicon/{domain}", tags=["recherche"])
+    def favicon(domain: str):
+        row = core.db.query_one("SELECT favicon, favicon_type FROM domains WHERE domain = ?", (domain[:300],))
+        if not row or not row["favicon"]:
+            return Response(status_code=204, headers={"Cache-Control": "public, max-age=86400"})
+        return Response(bytes(row["favicon"]), media_type=row["favicon_type"] or "image/x-icon",
+                        headers={"Cache-Control": "public, max-age=604800", "Content-Security-Policy": "default-src 'none'"})
+
+    app.include_router(admin.router(core, assistant))
+
+    # ------------------------------------------------------------------ frontend
+    dist: Path = s.frontend_dist
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(404)
+        if not dist.exists():
+            return JSONResponse({"detail": "Frontend non compilé : exécutez `npm run build` dans frontend/."}, status_code=503)
+        target = (dist / full_path).resolve()
+        if full_path and target.is_file() and dist.resolve() in target.parents:
+            cache = "public, max-age=31536000, immutable" if "/assets/" in f"/{full_path}" else "public, max-age=3600"
+            return FileResponse(target, headers={"Cache-Control": cache})
+        return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
+
+    return app

@@ -1,0 +1,21 @@
+{
+  "name": "COQORIKO",
+  "wordmark": "coqoriko",
+  "wordmarkDot": ".",
+  "slogan": "Cherchez librement.",
+  "signature": "Français par nature. Universel par ambition.",
+  "mission": "Rendre la connaissance accessible à tous grâce à une technologie de recherche indépendante, souveraine et respectueuse de la vie privée.",
+  "botName": "COQORIKOBot",
+  "botVersion": "1.0",
+  "domain": "coqoriko.example",
+  "contactEmail": "contact@coqoriko.example",
+  "colors": {
+    "bleuFrance": "#002395",
+    "blanc": "#FFFFFF",
+    "rouge": "#EF3340",
+    "bleuNuit": "#101828",
+    "grisClair": "#F1F5F9",
+    "grisSecondaire": "#64748B"
+  },
+  "values": ["Souveraineté numérique", "Liberté", "Confidentialité", "Innovation", "Performance", "Neutralité", "Accessibilité", "Transparence", "Indépendance"]
+}

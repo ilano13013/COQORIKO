@@ -1,0 +1,196 @@
+"""Interface en ligne de commande : ``python -m coqoriko <commande>``."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import getpass
+import json
+import logging
+import sys
+from pathlib import Path
+
+
+def _core():
+    from .core import Core
+
+    return Core.build()
+
+
+def cmd_migrate(a):
+    from .config import get_settings
+    from .db import Database
+
+    db = Database(get_settings().db_url)
+    applied = db.migrate()
+    print(f"Migrations appliquées : {applied or 'aucune (à jour)'}")
+
+
+def cmd_seed(a):
+    core = _core()
+    urls = list(a.urls)
+    if a.file:
+        urls += [ln.strip() for ln in Path(a.file).read_text(encoding="utf-8").splitlines()
+                 if ln.strip() and not ln.startswith("#")]
+    n = core.make_crawler().add_seeds(urls, a.priority)
+    print(f"{len(urls)} graines reçues, {n} nouvelles URL dans la file.")
+
+
+def cmd_crawl(a):
+    from .bot.crawler import set_crawler_state
+    from .rank.authority import compute_authority
+
+    core = _core()
+    if a.seeds:
+        core.make_crawler().add_seeds(a.seeds, 1.0)
+    set_crawler_state(core.db, "running")
+    crawler = core.make_crawler()
+    if a.concurrency:
+        crawler.s.crawl_concurrency = a.concurrency
+    stats = asyncio.run(crawler.run(max_pages=a.max_pages, until_idle=not a.forever, duration=a.duration))
+    print(json.dumps(stats.__dict__, ensure_ascii=False, indent=2))
+    if not a.no_rank:
+        print("Calcul de l'autorité :", compute_authority(core.db))
+
+
+def cmd_rank(a):
+    from .rank.authority import compute_authority
+
+    print(json.dumps(compute_authority(_core().db), ensure_ascii=False))
+
+
+def cmd_serve(a):
+    import uvicorn
+
+    from .api.app import create_app
+
+    app = create_app(_core(), with_crawler=a.with_crawler)
+    uvicorn.run(app, host=a.host, port=a.port, proxy_headers=False, server_header=False, log_level="info")
+
+
+def cmd_search(a):
+    core = _core()
+    res = core.search.search(a.query, per_page=a.n, explain=a.explain, record=False)
+    if res.corrected_query:
+        print(f"(résultats pour : {res.corrected_query})")
+    print(f"{res.total} résultats en {res.took_ms} ms — intention : {res.intent.get('principale')}")
+    for i, r in enumerate(res.results, 1):
+        print(f"{i:2}. {r['title']}\n    {r['url']}\n    {r['snippet'][:160]}")
+        if a.explain:
+            print(f"    score={r['score']} {r['features']}")
+
+
+def cmd_admin_create(a):
+    from .shield.auth import create_admin
+
+    core = _core()
+    pw = a.password or getpass.getpass("Mot de passe (12 caractères minimum) : ")
+    info = create_admin(core.db, a.username, pw, a.role)
+    print(f"Utilisateur « {info['username']} » créé (rôle {info['role']}).")
+    if info["totp_secret"]:
+        print("Double authentification — enregistrez ce secret dans votre application TOTP (affiché une seule fois) :")
+        print(f"  secret : {info['totp_secret']}")
+        print(f"  URI    : {info['totp_uri']}")
+
+
+def cmd_bench(a):
+    from .bench import evaluate, load_qrels
+
+    core = _core()
+    qrels = load_qrels(a.qrels)
+    if not qrels:
+        print("Aucun fichier de jugements trouvé.", file=sys.stderr)
+        sys.exit(1)
+    res = evaluate(core.search, qrels)
+    if not a.verbose:
+        res.pop("detail")
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+
+
+def cmd_stats(a):
+    core = _core()
+    q = core.db.scalar
+    print(json.dumps({
+        "documents": q("SELECT COUNT(*) AS n FROM documents WHERE indexed_at IS NOT NULL", default=0),
+        "domaines": q("SELECT COUNT(DISTINCT domain) AS n FROM documents", default=0),
+        "termes": q("SELECT COUNT(*) AS n FROM terms WHERE df > 0", default=0),
+        "frontiere": {r["status"]: r["n"] for r in core.db.query("SELECT status, COUNT(*) AS n FROM frontier GROUP BY status")},
+        "base_mo": round(core.db.size_bytes() / 1e6, 2),
+    }, ensure_ascii=False, indent=2))
+
+
+def cmd_remove(a):
+    from .bot.urls import normalize_url
+
+    core = _core()
+    url = normalize_url(a.url)
+    ok = core.indexer.remove_url(url) if url else False
+    if a.block and url:
+        import time
+
+        core.db.execute("INSERT INTO url_blocklist(url, reason, created_at) VALUES (?, ?, ?) ON CONFLICT(url) DO NOTHING",
+                        (url, "cli", time.time()))
+    print("supprimé" if ok else "absent de l'index")
+
+
+def cmd_backup(a):
+    from datetime import datetime, timezone
+
+    core = _core()
+    dest = Path(a.dest or core.settings.data_dir / "backups" /
+                f"coqoriko-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}.db")
+    core.db.backup(dest)
+    print(f"Sauvegarde : {dest}")
+
+
+def main(argv=None):
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
+    p = argparse.ArgumentParser(prog="coqoriko", description="COQORIKO — moteur de recherche souverain")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("migrate", help="appliquer les migrations").set_defaults(f=cmd_migrate)
+    sp = sub.add_parser("seed", help="ajouter des URL de départ")
+    sp.add_argument("urls", nargs="*")
+    sp.add_argument("--file")
+    sp.add_argument("--priority", type=float, default=1.0)
+    sp.set_defaults(f=cmd_seed)
+    sp = sub.add_parser("crawl", help="lancer COQORIKO Bot")
+    sp.add_argument("--seeds", nargs="*")
+    sp.add_argument("--max-pages", type=int)
+    sp.add_argument("--duration", type=float, help="durée maximale en secondes")
+    sp.add_argument("--concurrency", type=int)
+    sp.add_argument("--forever", action="store_true", help="ne pas s'arrêter lorsque la file est vide")
+    sp.add_argument("--no-rank", action="store_true")
+    sp.set_defaults(f=cmd_crawl)
+    sub.add_parser("rank", help="recalculer l'autorité (graphe des liens)").set_defaults(f=cmd_rank)
+    sp = sub.add_parser("serve", help="lancer l'API et l'interface")
+    sp.add_argument("--host", default="127.0.0.1")
+    sp.add_argument("--port", type=int, default=8080)
+    sp.add_argument("--with-crawler", action="store_true", help="exécuter le robot dans le même processus")
+    sp.set_defaults(f=cmd_serve)
+    sp = sub.add_parser("search", help="rechercher depuis le terminal")
+    sp.add_argument("query")
+    sp.add_argument("-n", type=int, default=10)
+    sp.add_argument("--explain", action="store_true")
+    sp.set_defaults(f=cmd_search)
+    sp = sub.add_parser("admin-create", help="créer un compte d'administration (avec TOTP)")
+    sp.add_argument("username")
+    sp.add_argument("--password")
+    sp.add_argument("--role", default="admin", choices=["admin", "operator", "viewer"])
+    sp.set_defaults(f=cmd_admin_create)
+    sp = sub.add_parser("bench", help="évaluer la pertinence")
+    sp.add_argument("--qrels")
+    sp.add_argument("-v", "--verbose", action="store_true")
+    sp.set_defaults(f=cmd_bench)
+    sub.add_parser("stats", help="statistiques de l'index").set_defaults(f=cmd_stats)
+    sp = sub.add_parser("remove", help="retirer une URL de l'index")
+    sp.add_argument("url")
+    sp.add_argument("--block", action="store_true", help="empêcher sa réindexation")
+    sp.set_defaults(f=cmd_remove)
+    sp = sub.add_parser("backup", help="sauvegarde de la base (SQLite)")
+    sp.add_argument("--dest")
+    sp.set_defaults(f=cmd_backup)
+    a = p.parse_args(argv)
+    a.f(a)
+
+
+if __name__ == "__main__":
+    main()
