@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>COQORIKO</ShortName>
+  <Description>COQORIKO — Cherchez librement.</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <Image type="image/svg+xml">/favicon.svg</Image>
+  <Url type="text/html" template="/recherche?q={searchTerms}"/>
+  <Url type="application/x-suggestions+json" template="/api/suggest?format=opensearch&amp;q={searchTerms}"/>
+</OpenSearchDescription>

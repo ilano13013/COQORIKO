@@ -141,8 +141,11 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
         return res.to_dict()
 
     @app.get("/api/suggest", tags=["recherche"])
-    def suggest(q: str = Query("", max_length=200)):
-        return {"query": q, "suggestions": core.lang.suggest(q) if q.strip() else []}
+    def suggest(q: str = Query("", max_length=200), format: str = Query("json", pattern="^(json|opensearch)$")):
+        sugg = core.lang.suggest(q) if q.strip() else []
+        if format == "opensearch":
+            return JSONResponse([q, sugg], media_type="application/x-suggestions+json")
+        return {"query": q, "suggestions": sugg}
 
     @app.get("/api/stats", tags=["système"])
     def public_stats():
@@ -198,7 +201,7 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
     def favicon(domain: str):
         row = core.db.query_one("SELECT favicon, favicon_type FROM domains WHERE domain = ?", (domain[:300],))
         if not row or not row["favicon"]:
-            return Response(status_code=204, headers={"Cache-Control": "public, max-age=86400"})
+            return Response(status_code=404, headers={"Cache-Control": "public, max-age=86400"})
         return Response(bytes(row["favicon"]), media_type=row["favicon_type"] or "image/x-icon",
                         headers={"Cache-Control": "public, max-age=604800", "Content-Security-Policy": "default-src 'none'"})
 
@@ -207,7 +210,7 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
     # ------------------------------------------------------------------ frontend
     dist: Path = s.frontend_dist
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa(full_path: str):
         if full_path.startswith("api/"):
             raise HTTPException(404)

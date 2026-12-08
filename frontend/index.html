@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>COQORIKO — Cherchez librement.</title>
+    <meta name="description" content="COQORIKO, le moteur de recherche indépendant et respectueux de la vie privée. Cherchez librement." />
+    <meta name="theme-color" content="#002395" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/coqoriko-app-icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="search" type="application/opensearchdescription+xml" title="COQORIKO" href="/opensearch.xml" />
+    <link rel="preload" href="/fonts/inter-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>
+      <p style="font-family:sans-serif;padding:2rem">COQORIKO nécessite JavaScript pour l'interface. L'API reste accessible sur <a href="/api/docs">/api/docs</a>.</p>
+    </noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

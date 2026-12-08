@@ -1,0 +1,14 @@
+{
+  "name": "COQORIKO",
+  "short_name": "COQORIKO",
+  "description": "Cherchez librement.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#002395",
+  "lang": "fr",
+  "icons": [
+    { "src": "/coqoriko-app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/coqoriko-app-icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

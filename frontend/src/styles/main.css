@@ -1,0 +1,147 @@
+/* COQORIKO — système visuel. Palette officielle centralisée dans brand/brand.json. */
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-SemiBold.woff2') format('woff2');
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bleu-france: #002395;
+  --rouge: #ef3340;
+  --bleu-nuit: #101828;
+  --gris-clair: #f1f5f9;
+  --gris: #64748b;
+  --blanc: #ffffff;
+
+  --bg: #ffffff;
+  --bg-soft: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --fg: #101828;
+  --fg-2: #334155;
+  --muted: #5b6b80; /* 5.0:1 sur blanc */
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #002395;
+  --accent-fg: #ffffff;
+  --accent-soft: #eef2ff;
+  --link: #1a3bb3;
+  --link-visited: #5b2a86;
+  --url: #0f7a3d;
+  --mark-bg: transparent;
+  --mark-fg: inherit;
+  --danger: #c81e2c;
+  --ok: #0f7a3d;
+  --warn: #9a5b00;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 4px 16px rgba(16, 24, 40, .06);
+  --shadow-lg: 0 12px 40px rgba(16, 24, 40, .14);
+  --radius: 14px;
+  --radius-lg: 22px;
+  --focus: 0 0 0 3px rgba(0, 35, 149, .35);
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #0b1220;
+  --bg-soft: #0e1628;
+  --surface: #111a2e;
+  --surface-2: #17223a;
+  --fg: #e8edf6;
+  --fg-2: #c7d0df;
+  --muted: #98a6bd;
+  --border: #233049;
+  --border-strong: #31405e;
+  --accent: #8fa6ff;
+  --accent-fg: #0b1220;
+  --accent-soft: #1a2546;
+  --link: #a9bcff;
+  --link-visited: #d0b2f0;
+  --url: #6fd49b;
+  --danger: #ff7b86;
+  --ok: #6fd49b;
+  --warn: #f5c46b;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, .45);
+  --focus: 0 0 0 3px rgba(143, 166, 255, .45);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--fg);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+img { max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: absolute; left: -999px; top: 8px; background: var(--accent); color: var(--accent-fg); padding: 8px 14px; border-radius: 10px; z-index: 100; }
+.skip-link:focus { left: 8px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  border: 1px solid transparent; border-radius: 12px; padding: .7rem 1.25rem; min-height: 44px;
+  font-weight: 600; cursor: pointer; transition: background .15s, transform .05s, border-color .15s;
+  background: var(--surface-2); color: var(--accent);
+}
+.btn:hover { text-decoration: none; filter: brightness(.98); }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--bleu-france); color: #fff; }
+[data-theme='dark'] .btn-primary { background: #2747c9; }
+.btn-primary:hover { background: #001b73; }
+.btn-ghost { background: transparent; color: var(--fg-2); }
+.btn-ghost:hover { background: var(--surface-2); }
+.btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+.btn-sm { padding: .35rem .8rem; min-height: 34px; font-size: .9rem; border-radius: 10px; }
+.btn[disabled] { opacity: .55; cursor: not-allowed; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.badge { display: inline-flex; align-items: center; gap: .25rem; font-size: .72rem; font-weight: 600; letter-spacing: .02em;
+  padding: .15rem .5rem; border-radius: 999px; background: var(--surface-2); color: var(--muted); text-transform: uppercase; }
+.badge-beta { background: var(--accent-soft); color: var(--accent); }
+.badge-ok { color: var(--ok); }
+.badge-warn { color: var(--warn); }
+.muted { color: var(--muted); }
+.container { width: min(1120px, 100% - 2rem); margin-inline: auto; }
+.prose { max-width: 760px; }
+.prose h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 1rem; }
+.prose h2 { font-size: 1.3rem; margin: 2rem 0 .6rem; letter-spacing: -.01em; }
+.prose p, .prose li { color: var(--fg-2); }
+.prose code { background: var(--surface-2); padding: .1rem .35rem; border-radius: 6px; font-size: .9em; }
+.prose pre { background: var(--surface-2); padding: 1rem; border-radius: 12px; overflow-x: auto; }
+.field { display: grid; gap: .35rem; margin-bottom: 1rem; }
+.field label { font-weight: 600; font-size: .92rem; }
+.input, select.input, textarea.input {
+  width: 100%; border: 1px solid var(--border-strong); background: var(--surface); border-radius: 12px; padding: .65rem .85rem; min-height: 44px;
+}
+.input:focus { border-color: var(--accent); box-shadow: var(--focus); outline: none; }
+.alert { padding: .8rem 1rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.alert-error { border-color: var(--danger); color: var(--danger); }
+.alert-ok { border-color: var(--ok); color: var(--ok); }
+table.table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.table th, .table td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.table th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

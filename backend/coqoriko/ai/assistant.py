@@ -53,15 +53,17 @@ class Assistant:
         return bool(self.llm_url)
 
     def _passages(self, content: str, qterms: set[str], n: int = 3) -> list[str]:
+        """Phrases complètes les plus pertinentes (les titres de section et listes sont écartés)."""
         sents = [x for line in (content or "")[:80000].split("\n") for x in split_sentences(line)]
         scored = []
         for i, s in enumerate(sents[:800]):
-            if len(s) < 40 or len(s) > 600:
+            s = s.strip()
+            if len(s) < 60 or len(s) > 600 or not re.search(r"[.!…]$", s):
                 continue
             toks = {normalize_term(w) for w in words(s)}
             hit = len(toks & qterms)
             if hit:
-                scored.append((hit + (0.2 if i < 10 else 0), i, s.strip(" .") + "."))
+                scored.append((hit + (0.2 if i < 10 else 0), i, s))
         scored.sort(key=lambda x: (-x[0], x[1]))
         return [s for _, _, s in scored[:n]]
 
@@ -76,8 +78,6 @@ class Assistant:
         sources = []
         for r in res.results:
             passages = self._passages(contents.get(r["id"], ""), qterms)
-            if not passages and r.get("snippet"):
-                passages = [r["snippet"]]
             if passages:
                 sources.append({"n": len(sources) + 1, "url": r["url"], "title": r["title"], "domain": r["domain"],
                                 "passages": passages})
@@ -97,9 +97,16 @@ class Assistant:
         return {**base, **self._extractive(sources)}
 
     def _extractive(self, sources: list[dict]) -> dict:
-        answer = []
-        for s in sources[:4]:
-            answer.append({"text": s["passages"][0], "citations": [s["n"]]})
+        answer, seen = [], set()
+        for s in sources:
+            for p in s["passages"][:2]:
+                if p in seen:
+                    continue
+                seen.add(p)
+                answer.append({"text": p, "citations": [s["n"]]})
+                break
+            if len(answer) >= 4:
+                break
         return {"mode": "extractif", "answer": answer,
                 "message": "Extraits issus des documents indexés (aucune génération de texte)."}
 

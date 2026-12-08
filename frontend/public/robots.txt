@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /recherche
+Disallow: /api/
+Disallow: /console
+Allow: /

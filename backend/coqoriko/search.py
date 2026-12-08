@@ -81,7 +81,7 @@ def make_snippet(content: str, description: str, qterms: set[str], max_len: int 
             continue  # titres de section : on préfère une phrase complète
         toks = {normalize_term(w) for w in words(s)}
         hit = len(toks & qterms)
-        score = hit + (0.3 if i < 5 else 0) - (0.002 * len(s) if len(s) > max_len else 0)
+        score = hit + (0.3 if i < 5 else 0) - (0.002 * len(s) if len(s) > max_len else 0) - (0.6 if len(s) < 60 else 0)
         if score > best_score:
             best, best_score = s, score
             if i + 1 < len(sents) and len(s) < 120 and sents[i + 1][0] == li:
@@ -262,7 +262,8 @@ class SearchService:
                     item["features"] = s.features
                 resp.results.append(item)
             if page == 1 and scored:
-                resp.related = self.lang.related(plan.text or q, [s.doc.get("title") or "" for s in scored[:10]])
+                resp.related = self.lang.related(plan.text or q, [re.split(r"\s[|—–]\s|\s\|", s.doc.get("title") or "")[0]
+                                                                  for s in scored[:10] if (s.doc.get("spam_score") or 0) < 0.3])
         resp.took_ms = round((time.perf_counter() - t0) * 1000, 2)
         if record and self.metrics:
             self.metrics.record(resp.took_ms, resp.total == 0)
