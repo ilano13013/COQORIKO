@@ -53,7 +53,7 @@ tourne dans un service séparé (`coqoriko crawl --forever`) et partage la base.
 
 | Option | Pour | Contre | Décision V1 |
 |---|---|---|---|
-| **Index natif SQL** (retenu) | Zéro service supplémentaire ; même base que le reste ; classement entièrement maîtrisé et explicable ; fonctionne sur SQLite et PostgreSQL | Moins rapide qu'un moteur dédié au-delà de quelques centaines de milliers de documents (voir BENCHMARK) | Par défaut |
+| **Index natif SQL** (retenu) | Zéro service supplémentaire ; même base que le reste ; classement entièrement maîtrisé et explicable ; fonctionne sur SQLite et PostgreSQL | P95 205 ms à 50 000 documents ; ne tiendra pas l'objectif de 300 ms bien au-delà (voir BENCHMARK) | Par défaut |
 | **Meilisearch** (France, MIT) | Moteur français, très rapide, tolérance aux fautes, facile à opérer | Classement propriétaire au moteur (difficile d'intégrer BM25F + autorité + explication fine) ; conçu pour des millions, pas des milliards, de documents | Adaptateur expérimental derrière `IndexEngine` ; à évaluer comme générateur de candidats |
 | Tantivy (Rust, MIT) / Quickwit | Bibliothèque Lucene-like très performante ; Quickwit est d'origine française | Nécessite une liaison Rust/Python | Candidat prioritaire pour la V2 |
 | OpenSearch / Elasticsearch | Mature, distribué | Lourd ; gouvernance américaine ; licence d'Elasticsearch changeante | Écarté |
@@ -81,5 +81,5 @@ Schéma : `backend/coqoriko/migrations/0001_initial.sql`. Les requêtes des util
 ## Limites d'architecture connues
 - Pas de recherche sémantique vectorielle (prévu : embeddings locaux + index HNSW, ex. pgvector).
 - Racinisation limitée aux pluriels : « compost » ne retrouve pas « compostage ».
-- Index natif mono-nœud ; au-delà d'environ 1 M de pages, un moteur dédié (Tantivy) sera nécessaire.
+- Index natif mono-nœud : P95 de 205 ms mesuré à 50 000 documents synthétiques ; au-delà de quelques centaines de milliers de pages, un cache et un moteur dédié (Tantivy/Meilisearch) seront nécessaires.
 - Valkey (cache, limitation de débit partagée, file de robot distribuée) n'est pas encore utilisé.

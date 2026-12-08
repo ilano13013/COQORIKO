@@ -73,12 +73,15 @@ confirmées par un test réel.
 
 | Budget / mois | Matériel type | Capacité d'index estimée | Usage visé |
 |---|---|---|---|
-| **0 €** | Poste personnel / serveur existant, ou offre gratuite ; SQLite | ≤ 50 000 pages | Développement, démonstration, corpus thématique |
-| **≈ 20 €** | VPS 4 vCPU, 8 Go, 160 Go SSD ; PostgreSQL | ≈ 300 000 pages | Pilote public restreint |
-| **≈ 50 €** | Serveur dédié d'entrée de gamme 8 cœurs, 32 Go, 2×500 Go NVMe | ≈ 1 M pages | Premier service ouvert, robot continu |
-| **≈ 100 €** | Dédié 8–16 cœurs, 64 Go, 2×1 To NVMe | 2–3 M pages (au-delà : moteur d'index dédié) | Service régional / thématique |
-| **≈ 500 €** | 3 à 5 serveurs : base, index, robots, IA (GPU d'entrée de gamme) | 10–30 M pages avec Tantivy/Meilisearch | Moteur national spécialisé |
+| **0 €** | Poste personnel / serveur existant ; SQLite, index natif | ≤ 50 000 pages (**mesuré** : P95 205 ms sur corpus synthétique) | Développement, démonstration, corpus thématique |
+| **≈ 20 €** | VPS 4 vCPU, 8 Go, 160 Go SSD ; PostgreSQL | ≈ 100 000–300 000 pages ; cache de résultats probablement nécessaire pour tenir P95 < 300 ms | Pilote public restreint |
+| **≈ 50 €** | Serveur dédié d'entrée de gamme 8 cœurs, 32 Go, 2×500 Go NVMe | ≈ 1 M pages (60–100 Go) **avec moteur d'index dédié** (Tantivy/Meilisearch) | Premier service ouvert, robot continu |
+| **≈ 100 €** | Dédié 8–16 cœurs, 64 Go, 2×1 To NVMe | 2–5 M pages | Service régional / thématique |
+| **≈ 500 €** | 3 à 5 serveurs : base, index, robots, IA (GPU d'entrée de gamme) | 10–30 M pages | Moteur national spécialisé |
 | **≈ 1 000 €** | 8 à 10 serveurs, réplication, GPU pour l'IA générative | 50–100 M pages | Moteur généraliste francophone de première génération |
+
+Seule la première ligne repose sur une mesure ; les suivantes sont des extrapolations (≈ 60–100 Ko
+par page indexée, voir BENCHMARK) à confirmer.
 
 Pour mémoire, un moteur généraliste mondial indexe des centaines de milliards de pages ; COQORIKO
 doit d'abord viser l'excellence sur le web francophone utile.
