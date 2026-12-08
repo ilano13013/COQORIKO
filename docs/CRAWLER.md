@@ -1,0 +1,45 @@
+# COQORIKOBot — le robot d'exploration
+
+User-Agent :
+```
+Mozilla/5.0 (compatible; COQORIKOBot/1.0; +https://<domaine>/robot)
+```
+Le jeton à utiliser dans `robots.txt` est **`COQORIKOBot`** (insensible à la casse).
+La page publique `/robot` de chaque instance explique le robot aux webmasters.
+
+## Règles respectées
+
+| Règle | Comportement |
+|---|---|
+| `robots.txt` | Analyseur conforme RFC 9309 : groupe le plus spécifique pour `COQORIKOBot`, sinon `*` ; règle la plus longue gagnante ; égalité → `Allow` ; jokers `*` et `$`. Réponse 4xx → tout est autorisé ; 5xx ou erreur réseau → tout est interdit (nouvel essai dans l'heure). Cache 24 h. |
+| Pages interdites | Jamais téléchargées. Redirection vers une page interdite → abandon. |
+| `Crawl-delay` | Respecté (plafonné à 30 s) ; sinon délai minimal par hôte de 1 s (réglable). |
+| Politesse | Une requête à la fois par hôte ; ralentissement automatique sur réponses 429 et 503. |
+| Bande passante | Limite globale par seau à jetons (2 Mo/s par défaut). |
+| `noindex` / `nofollow` / `nosnippet` | Lus dans `<meta name="robots">`, `<meta name="coqorikobot">` et l'en-tête `X-Robots-Tag`. `noindex` → page retirée de l'index ; `nofollow` → liens non suivis ; `nosnippet` → pas d'extrait affiché. |
+| Liens `rel="nofollow"`/`ugc`/`sponsored` | Non suivis, ne transmettent pas d'autorité. |
+| Canonical | Suivie si elle reste sur le même domaine enregistrable. |
+| Redirections | 301/308 : l'URL cible remplace l'ancienne ; chaque saut est revérifié (robots, SSRF). Max 5. |
+| 404 / 410 | Page retirée de l'index. |
+| Sitemaps | Déclarés dans `robots.txt` (URL absolues ou relatives) ; index de sitemaps ; `lastmod`. |
+| Taille | 5 Mo maximum par réponse ; types HTML/XHTML/XML uniquement. |
+| Pièges | URL trop longues ou profondes, segments répétés, trop de paramètres, calendriers infinis : ignorés. |
+| Recrawl | Adaptatif : une page stable est revisitée de moins en moins souvent (jusqu'à 60 j), une page d'actualité plus souvent. Requêtes conditionnelles `If-None-Match` / `If-Modified-Since`. |
+| CAPTCHA, paywall, authentification | **Jamais contournés.** Pas de cookies, pas d'exécution de JavaScript. |
+| Réseaux privés | Adresses privées, locales, de lien local et réservées refusées (protection SSRF). |
+
+## Pour les webmasters
+- Bloquer COQORIKOBot : `User-agent: COQORIKOBot` / `Disallow: /`.
+- Ralentir : `Crawl-delay: 10`.
+- Retirer une page : `noindex`, ou formulaire `/dereferencement` de l'instance.
+- Proposer une URL : formulaire `/webmaster` (elle passe par les mêmes contrôles que toute URL).
+
+## Pilotage
+Console → onglet *Robot* : démarrer, mettre en pause, reprendre, arrêter ; concurrence, délai,
+bande passante ; graines ; domaines (bloquer, purger, prioriser) ; file d'attente ; journal.
+En ligne de commande : `coqoriko crawl --seeds … [--max-pages N] [--duration S] [--forever]`.
+
+## Statuts de la file (`frontier`)
+`pending`, `inflight`, `done`, `error`, `gone` (404/410/noindex), `robots`, `blocked`,
+`canonicalized`, `redirect`, `duplicate`, `skipped`, `excluded`. Après une interruption, les URL
+`inflight` repassent en `pending` au démarrage suivant.

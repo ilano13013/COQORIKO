@@ -1,0 +1,40 @@
+# podman-compose -f deploy/podman/compose.yaml up -d
+# Secrets : fichier deploy/podman/coqoriko.env (non versionné), voir .env.example.
+services:
+  db:
+    image: docker.io/library/postgres:16-bookworm
+    environment:
+      POSTGRES_USER: coqoriko
+      POSTGRES_DB: coqoriko
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets: [pg_password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    restart: unless-stopped
+
+  app:
+    build: { context: ../.., dockerfile: deploy/podman/Containerfile }
+    env_file: [coqoriko.env]
+    depends_on: [db]
+    ports: ["127.0.0.1:8080:8080"]   # exposé uniquement en local, derrière Nginx
+    volumes: [appdata:/var/lib/coqoriko]
+    restart: unless-stopped
+
+  crawler:
+    build: { context: ../.., dockerfile: deploy/podman/Containerfile }
+    env_file: [coqoriko.env]
+    depends_on: [db]
+    command: ["coqoriko", "crawl", "--forever"]
+    volumes: [appdata:/var/lib/coqoriko]
+    restart: unless-stopped
+
+  # IA locale facultative (llama.cpp + modèle Mistral au format GGUF placé dans ./models).
+  # llm:
+  #   image: ghcr.io/ggml-org/llama.cpp:server
+  #   command: ["-m", "/models/mistral-7b-instruct.Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8081"]
+  #   volumes: ["./models:/models:ro"]
+
+secrets:
+  pg_password: { file: ./pg_password.txt }
+volumes:
+  pgdata: {}
+  appdata: {}

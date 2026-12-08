@@ -1,0 +1,9 @@
+[Unit]
+Description=COQORIKO — recalcul de l'autorité (graphe de liens)
+
+[Service]
+Type=oneshot
+User=coqoriko
+WorkingDirectory=/opt/coqoriko
+EnvironmentFile=/etc/coqoriko/coqoriko.env
+ExecStart=/opt/coqoriko/.venv/bin/coqoriko rank

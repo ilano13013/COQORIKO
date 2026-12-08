@@ -64,7 +64,7 @@ class Database:
     # -- utilitaires -------------------------------------------------------
     def _sql(self, sql: str) -> str:
         if self.dialect == "postgres":
-            return re.sub(r"\?", "%s", sql)
+            return re.sub(r"\?", "%s", sql.replace("%", "%%"))
         return sql
 
     def execute(self, sql: str, params: Sequence[Any] = ()) -> int:

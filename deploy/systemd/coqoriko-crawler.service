@@ -1,0 +1,19 @@
+[Unit]
+Description=COQORIKO — robot d'exploration COQORIKOBot
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=coqoriko
+WorkingDirectory=/opt/coqoriko
+EnvironmentFile=/etc/coqoriko/coqoriko.env
+ExecStart=/opt/coqoriko/.venv/bin/coqoriko crawl --forever
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/coqoriko
+
+[Install]
+WantedBy=multi-user.target

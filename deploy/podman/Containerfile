@@ -1,0 +1,22 @@
+# Image COQORIKO (API + frontend compilé). Images de base publiques Docker Hub (officielles).
+FROM docker.io/library/node:22-bookworm-slim AS front
+WORKDIR /src
+COPY brand ./brand
+COPY frontend/package.json frontend/package-lock.json ./frontend/
+RUN cd frontend && npm ci
+COPY frontend ./frontend
+RUN cd frontend && npm run build
+
+FROM docker.io/library/python:3.13-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    COQORIKO_ENV=prod COQORIKO_DATA_DIR=/var/lib/coqoriko \
+    COQORIKO_FRONTEND_DIST=/app/frontend/dist
+WORKDIR /app
+COPY brand ./brand
+COPY backend ./backend
+RUN pip install --no-cache-dir "./backend[postgres]" && useradd -r -u 10001 coqoriko \
+    && mkdir -p /var/lib/coqoriko && chown coqoriko /var/lib/coqoriko
+COPY --from=front /src/frontend/dist ./frontend/dist
+USER coqoriko
+EXPOSE 8080
+CMD ["coqoriko", "serve", "--host", "0.0.0.0", "--port", "8080"]
