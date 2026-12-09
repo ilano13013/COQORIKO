@@ -74,3 +74,12 @@ def test_merge_split_words_for_phrase_matching():
     toks = ["la", "plate", "forme", "ouverte", "du", "patrimoine"]
     assert _merge_split(toks, {"plateforme"}) == ["la", "plateforme", "ouverte", "du", "patrimoine"]
     assert _merge_split(toks, {"ouverture"}) == toks
+
+
+def test_signed_tokens_keep_the_sign():
+    from coqoriko.text import signed_tokens
+
+    assert signed_tokens("UTC−10:00") == ["utc-10"]  # signe moins typographique (U+2212)
+    assert signed_tokens("fuseau UTC+10") == ["utc+10"]
+    assert signed_tokens("UTC+05:30") == ["utc+5"]
+    assert signed_tokens("plate-forme, score 3-2, A-1") == []

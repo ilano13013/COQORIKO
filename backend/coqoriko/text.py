@@ -143,6 +143,22 @@ def split_sentences(text: str) -> list[str]:
     return [p.strip() for p in parts if p.strip()]
 
 
+_SIGNED_RE = re.compile(r"(?<![\w+\-−–])([^\W\d_]{2,12}) ?([+\-−–]) ?(\d{1,2})(?![\d.,]\d)", re.UNICODE)
+
+
+def signed_tokens(text: str, limit: int = 500) -> list[str]:
+    """Mot suivi d'un nombre signé, en un seul jeton : « UTC−10:00 » → « utc-10 », « UTC+10 » → « utc+10 ».
+
+    L'analyse lexicale ordinaire perd le signe (« utc », « 10 ») et confond donc les deux fuseaux."""
+    out = []
+    for m in _SIGNED_RE.finditer(text or ""):
+        sign = "+" if m.group(2) == "+" else "-"
+        out.append(f"{fold(m.group(1))}{sign}{int(m.group(3))}")
+        if len(out) >= limit:
+            break
+    return out
+
+
 def compound_joins(text: str, limit: int = 2000) -> list[str]:
     """Formes soudées des mots composés à trait d'union : « plate-forme » → « plateforme ».
 

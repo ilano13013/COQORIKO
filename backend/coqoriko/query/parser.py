@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from ..text import ALL_STOPWORDS, analyze, fold, normalize_term, words
+from ..text import ALL_STOPWORDS, analyze, fold, normalize_term, signed_tokens, words
 
 _TOKEN = re.compile(r'(-?)(?:(\w+):)?("([^"]*)"?|\S+)', re.UNICODE)
 OPERATORS = {"site", "filetype", "before", "after", "intitle", "inurl", "lang"}
@@ -21,6 +21,7 @@ class QueryPlan:
     text: str = ""  # requête libre sans opérateurs
     terms: list[str] = field(default_factory=list)  # termes d'index obligatoires (normalisés)
     optional_terms: list[str] = field(default_factory=list)  # mots vides conservés, etc.
+    signed_terms: list[str] = field(default_factory=list)  # « utc-10 » : renforce sans être exigé
     surface: list[str] = field(default_factory=list)  # mots tels que saisis (pour correction / surlignage)
     phrases: list[str] = field(default_factory=list)  # expressions exactes (texte replié)
     excluded: list[str] = field(default_factory=list)
@@ -102,4 +103,5 @@ def parse_query(q: str) -> QueryPlan:
         content, stop = stop, []  # requête uniquement composée de mots vides (« the who »)
     plan.terms = list(dict.fromkeys(content))
     plan.optional_terms = list(dict.fromkeys(stop))
+    plan.signed_terms = list(dict.fromkeys(signed_tokens(plan.text)))
     return plan

@@ -45,8 +45,8 @@ sur le corpus de test ; tous sont corrigés et couverts par un test (§ 5 bis).
 
 | Suite | Résultat |
 |---|---|
-| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy, migrations) | **82/82 réussis** |
-| Même suite sur **PostgreSQL 16** | **82/82 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
+| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy, migrations) | **83/83 réussis** |
+| Même suite sur **PostgreSQL 16** | **83/83 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
 | Test navigateur Playwright (`frontend/tests/e2e.mjs`) | **10/10 étapes** dont « aucune requête vers un hôte tiers » |
 | Sauvegarde `pg_dump` → restauration dans une base vierge | 23 documents restaurés sur 23 |
 | Typage `vue-tsc` + build Vite | OK (JS principal 44 Ko gzip) |

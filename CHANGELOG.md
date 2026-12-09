@@ -16,6 +16,7 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
 
 - Migration 0002 : graphe de liens indexé par empreinte 64 bits de l'URL et tables `WITHOUT ROWID`
   (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
+- Nombres signés indexés en un jeton (« UTC−10:00 » → `utc-10`), utilisés pour renforcer la requête.
 - Migration 0003 : listes inversées de clé `(term, impact, doc_id)`, index `(term, impact)` supprimé ; 154 → 140 Mo.
 - Migrations : les commentaires SQL sont retirés avant le découpage en instructions (un « ; » y coupait une instruction).
 

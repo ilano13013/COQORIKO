@@ -112,6 +112,12 @@ L'écart est faible : les corrections ne semblent pas surajustées. Seul échec 
 utc-10 » (rang 3, « UTC+10:00 » passe devant) — le signe est perdu à l'analyse lexicale ; à traiter
 sans réutiliser ce jeu pour mesurer le gain.
 
+Suite donnée : un mot suivi d'un nombre signé est désormais indexé en un seul jeton (« UTC−10:00 »
+→ `utc-10`) et renforce la requête sans être exigé. « fuseau horaire utc-10 » passe au rang 1, et
+« utc+10 » renvoie bien UTC+10:00. Le jeu de contrôle donne alors 1,0, mais **ce chiffre n'est plus
+une mesure indépendante** : la correction vise l'échec qu'il a révélé. La valeur de référence
+reste 0,974 / 0,965 ; un nouveau jeu de contrôle sera nécessaire pour la prochaine mesure.
+
 ### Volume
 Base SQLite avant la migration 0002 : 237 Mo pour 1 088 pages (27 Mo de texte), soit ≈ 218 Ko par
 page, dont 102 Mo pour le graphe de liens et ses index (84 433 liens ; URL longues stockées trois

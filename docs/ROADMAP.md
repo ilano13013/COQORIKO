@@ -10,7 +10,8 @@ tests et benchmark sur corpus de test. Voir [RAPPORT_MVP.md](RAPPORT_MVP.md).
 - [x] Optimiser le stockage du graphe de liens (migration 0002 : −35 % sur l'index réel).
 - [x] Ranger les listes inversées par impact (migration 0003 : 154 → 140 Mo).
 - [ ] Compresser les listes inversées (codage delta par blocs), au-delà de ce que permet SQL.
-- [ ] Signes dans les requêtes (« utc-10 » / « UTC+10 ») : perdus à l'analyse lexicale (jeu de contrôle).
+- [x] Signes dans les requêtes (« utc-10 » / « UTC+10 ») : jeton signé à l'index et à la requête.
+- [ ] Nouveau jeu de contrôle (le premier a servi à corriger « utc-10 »).
 - [ ] Jeu de jugements par des évaluateurs extérieurs à l'équipe.
 - [ ] Déclasser les pages « carrefour » (accueils, éphémérides, calendriers) sur les requêtes informationnelles.
 - [ ] Déployer sur un serveur avec accès Internet sortant (décision et budget du porteur du projet).

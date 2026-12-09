@@ -362,6 +362,8 @@ class SearchService:
             term_weights[s_] = w["synonym_factor"]
         for t in plan.optional_terms:
             term_weights.setdefault(t, 0.15)
+        for t in plan.signed_terms:
+            term_weights.setdefault(t, 1.0)  # nombre signé : distingue « utc-10 » de « utc+10 », sans être exigé
         lookup = list(term_weights)
         if not lookup and plan.site:
             # requête « site:exemple.fr » seule : on liste les documents du site par autorité
