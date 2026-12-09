@@ -112,6 +112,8 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
                 return JSONResponse({"detail": "Trop de requêtes. Réessayez dans un instant."}, status_code=429,
                                     headers={"Retry-After": "30"})
         resp: Response = await call_next(request)
+        if path.startswith("/api/admin/") and request.method in ("POST", "PUT", "DELETE") and resp.status_code < 400:
+            core.search.clear_cache()  # déréférencement, poids, purge : effet immédiat sur les résultats
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
         resp.headers.setdefault("X-Frame-Options", "DENY")

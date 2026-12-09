@@ -183,3 +183,33 @@ def test_word_family_recall(crawled):
     """« compost » doit retrouver le guide du compostage (variante morphologique de l'index)."""
     r = crawled.search.search("compost", record=False)
     assert any("/compostage-guide.html" in x["url"] for x in r.results[:3]), [x["url"] for x in r.results]
+
+
+def test_one_request_at_a_time_per_host(core, sites, monkeypatch):
+    """Politesse : jamais deux requêtes simultanées vers le même hôte, même si une réponse est lente."""
+    import time as _t
+
+    from coqoriko.bot.fetcher import Fetcher
+
+    crawler = core.make_crawler()
+    active: dict[str, int] = {}
+    peak = {"n": 0}
+    orig = Fetcher.fetch
+
+    async def slow_fetch(self, url, **kw):
+        from coqoriko.bot.urls import domain_of
+        d = domain_of(url)
+        active[d] = active.get(d, 0) + 1
+        peak["n"] = max(peak["n"], active[d])
+        try:
+            await asyncio.sleep(0.15)  # plus long que le délai de politesse de test (0,05 s)
+            return await orig(self, url, **kw)
+        finally:
+            active[d] -= 1
+
+    monkeypatch.setattr(Fetcher, "fetch", slow_fetch)
+    crawler.add_seeds([sites.base_a + "/"])
+    t0 = _t.time()
+    asyncio.run(crawler.run(max_pages=8, until_idle=True))
+    assert peak["n"] == 1, peak
+    assert _t.time() - t0 < 30

@@ -148,3 +148,13 @@ def test_rate_limit(crawled):
         codes = [c.get("/api/suggest", params={"q": "a"}).status_code for _ in range(40)]
     crawled.settings.rate_limit_per_min = 120
     assert 429 in codes
+
+
+def test_search_cache_hit_and_invalidation(crawled):
+    s = crawled.search
+    a = s.search("recette ratatouille", record=False)
+    b = s.search("recette ratatouille", record=False)
+    assert [r["url"] for r in a.results] == [r["url"] for r in b.results]
+    assert len(s._cache) >= 1
+    s.clear_cache()
+    assert len(s._cache) == 0

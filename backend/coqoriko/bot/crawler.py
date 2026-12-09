@@ -63,6 +63,7 @@ class Crawler:
         self._robots_locks: dict[str, asyncio.Lock] = {}
         self.stats = CrawlStats()
         self._inflight: set[str] = set()
+        self._busy_domains: set[str] = set()  # une seule requête en cours par hôte
 
     # -- frontière ------------------------------------------------------------
     def recover(self) -> int:
@@ -134,7 +135,7 @@ class Crawler:
         picked, used = [], set()
         for r in rows:
             d = r["domain"]
-            if d in used or self.domain_next.get(d, 0) > now or r["url"] in self._inflight:
+            if d in used or d in self._busy_domains or self.domain_next.get(d, 0) > now or r["url"] in self._inflight:
                 continue
             if d in self.excluded:
                 self.db.execute("UPDATE frontier SET status = 'excluded' WHERE url = ?", (r["url"],))
@@ -146,6 +147,7 @@ class Crawler:
         for r in picked:
             self.db.execute("UPDATE frontier SET status = 'inflight' WHERE url = ?", (r["url"],))
             self._inflight.add(r["url"])
+            self._busy_domains.add(r["domain"])
             # réservation du créneau de politesse
             self.domain_next[r["domain"]] = now + self.domain_delay.get(r["domain"], self.s.crawl_min_delay)
         return picked
@@ -250,10 +252,15 @@ class Crawler:
         finally:
             self._inflight.discard(url)
             d = row["domain"]
+            self._busy_domains.discard(d)
             self.domain_next[d] = time.time() + self.domain_delay.get(d, self.s.crawl_min_delay)
 
     async def _process_sitemap(self, row: dict) -> None:
         url = row["url"]
+        if self.domain_pages.get(row["domain"], 0) >= self.s.crawl_max_pages_per_domain:
+            # plafond atteint : le sitemap ne pourrait ajouter aucune URL, inutile de le télécharger
+            self._finish(url, "skipped", None, "plafond de pages du domaine atteint", next_fetch_at=time.time() + 7 * 86400)
+            return
         if not await self.allowed_by_robots(url):
             self._finish(url, "robots", None, next_fetch_at=time.time() + 7 * 86400)
             return
@@ -479,9 +486,12 @@ class Crawler:
                         due = self._next_due()
                         if due is None or due > time.time() + 5:
                             break
-                    waits = [t for t in self.domain_next.values() if t > time.time()]
-                    nap = min(waits) - time.time() if waits else poll
-                    await asyncio.sleep(max(0.01, min(poll, nap)))
+                    waits = [t for d, t in self.domain_next.items() if t > time.time() and d not in self._busy_domains]
+                    nap = max(0.01, min(poll, (min(waits) - time.time()) if waits else poll))
+                    if tasks:  # réveil dès qu'une requête se termine (un hôte se libère)
+                        await asyncio.wait(set(tasks), timeout=nap, return_when=asyncio.FIRST_COMPLETED)
+                    else:
+                        await asyncio.sleep(nap)
                 else:
                     await asyncio.sleep(0)
                 if time.time() - last_refresh > 30:

@@ -3,10 +3,13 @@ analyse → correction → expansion → rappel (index) → filtres → classeme
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 import re
+import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -133,6 +136,12 @@ class SearchService:
         self.lang = lang
         self.metrics = metrics
         self._sites_cache: tuple[float, set[str]] = (0.0, set())
+        # Cache de résultats en mémoire (LRU + durée de vie courte). Il ne contient que des
+        # réponses déjà publiques, jamais associées à un utilisateur.
+        self._cache: "OrderedDict[tuple, tuple[float, SearchResponse]]" = OrderedDict()
+        self._cache_lock = threading.Lock()
+        self.cache_ttl = 60.0
+        self.cache_size = 2000
 
     def weights(self, override: dict | None = None) -> dict[str, float]:
         w = merge_weights(get_setting(self.db, "rank.weights", {}))
@@ -202,6 +211,32 @@ class SearchService:
     def search(self, q: str, page: int = 1, per_page: int = 10, lang: str | None = None, time_range: str | None = None,
                vertical: str = "web", explain: bool = False, weights: dict | None = None, record: bool = True,
                sort: str = "relevance") -> SearchResponse:
+        if explain or weights or not self.cache_ttl:
+            return self._search(q, page, per_page, lang, time_range, vertical, explain, weights, record, sort)
+        t0 = time.perf_counter()
+        key = (q.strip(), page, per_page, lang, time_range, vertical, sort, self.engine.stats().n_docs)
+        now = time.monotonic()
+        with self._cache_lock:
+            hit = self._cache.get(key)
+            if hit and now - hit[0] < self.cache_ttl:
+                self._cache.move_to_end(key)
+                resp = dataclasses.replace(hit[1], took_ms=round((time.perf_counter() - t0) * 1000, 2))
+                if record and self.metrics:
+                    self.metrics.record(resp.took_ms, resp.total == 0)
+                return resp
+        resp = self._search(q, page, per_page, lang, time_range, vertical, explain, weights, record, sort)
+        with self._cache_lock:
+            self._cache[key] = (now, resp)
+            while len(self._cache) > self.cache_size:
+                self._cache.popitem(last=False)
+        return resp
+
+    def clear_cache(self) -> None:
+        with self._cache_lock:
+            self._cache.clear()
+
+    def _search(self, q: str, page: int, per_page: int, lang: str | None, time_range: str | None,
+                vertical: str, explain: bool, weights: dict | None, record: bool, sort: str) -> SearchResponse:
         t0 = time.perf_counter()
         page = max(1, min(int(page or 1), 50))
         per_page = max(1, min(int(per_page or 10), 50))

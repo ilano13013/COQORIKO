@@ -43,6 +43,18 @@ def evaluate(search, qrels: dict, weights: dict | None = None, k: int = 10) -> d
     per_query = []
     lat = []
     zero = 0
+    ttl = getattr(search, "cache_ttl", 0)
+    if ttl:
+        search.cache_ttl = 0  # latences mesurées sans cache de résultats
+    try:
+        return _evaluate(search, qrels, weights, k, per_query, lat)
+    finally:
+        if ttl:
+            search.cache_ttl = ttl
+
+
+def _evaluate(search, qrels: dict, weights, k: int, per_query: list, lat: list) -> dict:
+    zero = 0
     for item in qrels["queries"]:
         rel = item["relevant"]
         t0 = time.perf_counter()

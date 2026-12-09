@@ -56,6 +56,7 @@ def main() -> None:
         db.execute("DROP SCHEMA public CASCADE")
         db.execute("CREATE SCHEMA public")
     core = Core.build(s, db)
+    core.search.cache_ttl = 0  # mesure à froid : pas de cache de résultats
 
     rng = random.Random(a.seed)
     vocab = pseudo_words(a.vocab, rng)
