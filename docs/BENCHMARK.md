@@ -1,8 +1,10 @@
 # Benchmark
 
-Deux mesures distinctes, à ne jamais confondre :
+Trois mesures distinctes, à ne jamais confondre :
 1. **Pertinence** sur un corpus de **test** (sites fictifs) — garde anti-régression, pas une mesure de qualité réelle.
 2. **Performance** sur un corpus **synthétique** (texte aléatoire) — mesure de latence et de volume, pas de pertinence.
+3. **Premier index réel** (1 088 pages publiques françaises, décembre 2026) — retrouver une page précise
+   et latence sur des documents réels ; jugements préliminaires rédigés par l'équipe de développement.
 
 Aucune comparaison avec un autre moteur n'a été faite.
 
@@ -47,12 +49,49 @@ candidats à classer).
 
 ### Projection (non mesurée)
 - Volume : ≈ 29 Ko par document synthétique de 250 mots ; une page réelle (souvent 500–1 000 mots
-  après nettoyage) devrait coûter ≈ 60–100 Ko, soit **≈ 60–100 Go par million de pages** (SQLite ou PostgreSQL).
+  après nettoyage) devait coûter ≈ 60–100 Ko. **La mesure sur l'index réel (§3) donne ≈ 218 Ko par page**, à cause du
+  graphe de liens : la projection synthétique sous-estimait le volume d'un facteur 2 à 3.
 - Latence : le nombre de candidats par terme est plafonné (5 000), ce qui borne le coût des termes
   fréquents ; on s'attend néanmoins à dépasser 300 ms de P95 entre 100 000 et 500 000 pages avec
   l'index natif. Au-delà, prévoir : cache de résultats (Valkey), index à élagage précalculé, ou
   moteur dédié (Tantivy/Meilisearch) derrière l'abstraction `IndexEngine`.
 - Ces projections doivent être remplacées par une mesure sur un index réel (feuille de route V1.1).
+
+## 3. Premier index réel — 9 décembre 2026
+
+### Exploration
+- Sites autorisés par l'environnement de développement (8) ; graines : leurs pages d'accueil.
+  Plafond : 500 pages par site, politesse 1 s par hôte, une requête à la fois par hôte.
+- **1 088 pages indexées** : fr.wikipedia.org 446 · www.insee.fr 282 · www.culture.gouv.fr 360.
+- 1 469 requêtes, 645 Mo téléchargés, 23 min. Refusés par robots.txt : 45 ; `noindex` : 45 ;
+  doublons et quasi-doublons : 30 ; canonicalisées : 16.
+- Sites **non indexés**, sans contournement : www.education.gouv.fr et www.economie.gouv.fr
+  (réponse 403 au robot), www.data.gouv.fr (connexion réinitialisée → robots.txt injoignable → rien
+  n'est exploré, conformément à la RFC 9309), www.service-public.fr (redirige vers un domaine non
+  autorisé dans l'environnement), www.vie-publique.fr (page d'accueil `noindex`).
+
+### Pertinence — 30 requêtes à élément connu (`bench/qrels_reel_preliminaire.json`)
+La page cible de chaque requête est connue et sans ambiguïté (« musée d'orsay » → article Musée
+d'Orsay ; « risque de tremblement de terre en France » → « Risque sismique en France »…). Moitié
+de noms exacts, moitié de formulations descriptives. **Jugements préliminaires, non indépendants.**
+
+| Étape | NDCG@10 | MRR | Rappel@10 | P50 | P95 |
+|---|---|---|---|---|---|
+| Premier passage (code de la V1.0) | 0,917 | 0,901 | 0,967 | 151 ms | 276 ms* |
+| + mots composés soudés, réindexation | 0,930 | 0,908 | 1,000 | — | — |
+| + extraction corrigée (41 % des pages culture.gouv.fr étaient vides) | **0,948** | **0,932** | **1,000** | 128 ms | **262–288 ms** |
+
+\* Le P99 du premier passage (3,97 s) révélait la reconstruction synchrone des ressources
+linguistiques pendant une requête ; corrigé (reconstruction en arrière-plan).
+
+Échecs restants : « la croisette cannes » (rang 2, l'article Cannes passe devant),
+« plateforme ouverte du patrimoine » (rang 4), « poids économique de la culture 2024 » (rang 5).
+
+### Volume
+Base SQLite : 237 Mo pour 1 088 pages (27 Mo de texte), soit ≈ 218 Ko par page, dont 102 Mo pour
+le graphe de liens et ses index (84 433 liens ; URL longues stockées trois fois) et 93 Mo pour les
+listes inversées (967 074 postings). Projection : ≈ 200 Go par million de pages **avant**
+l'optimisation du stockage des liens prévue (ROADMAP).
 
 ## Reproduire
 ```bash

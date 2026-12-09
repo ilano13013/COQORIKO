@@ -71,6 +71,11 @@ permet de remplacer le moteur sans toucher au classement, qui reste fait par COQ
 5. Étape 2 sur les 150 premiers : phrase exacte et proximité calculées sur le texte.
 6. Diversification gloutonne par domaine (pénalité géométrique `diversity_decay`).
 7. Extraits : meilleures lignes contenant les termes, surlignage en segments (jamais de HTML).
+8. Cache : les réponses publiques sont gardées 60 s en mémoire (clé : requête, page, filtres, taille de
+   l'index) ; toute action d'écriture de la console vide le cache (déréférencement immédiat).
+
+Les ressources linguistiques (correcteur, familles de mots, suggestions) sont construites au démarrage
+puis reconstruites toutes les 5 minutes **en arrière-plan** ; une requête n'attend jamais leur construction.
 
 Chaque résultat peut renvoyer son **explication** (`explain=1`) : contribution de chaque signal.
 
@@ -80,6 +85,8 @@ Schéma : `backend/coqoriko/migrations/0001_initial.sql`. Les requêtes des util
 
 ## Limites d'architecture connues
 - Pas de recherche sémantique vectorielle (prévu : embeddings locaux + index HNSW, ex. pgvector).
-- Racinisation limitée aux pluriels : « compost » ne retrouve pas « compostage ».
+- Racinisation limitée aux pluriels ; les dérivés (« compost » → « compostage ») sont ajoutés à la requête
+  comme des synonymes pondérés, à partir des familles de mots présentes dans l'index.
+- Stockage : ≈ 218 Ko par page réelle, dont 43 % pour le graphe de liens (URL répétées dans deux index).
 - Index natif mono-nœud : P95 de 205 ms mesuré à 50 000 documents synthétiques ; au-delà de quelques centaines de milliers de pages, un cache et un moteur dédié (Tantivy/Meilisearch) seront nécessaires.
 - Valkey (cache, limitation de débit partagée, file de robot distribuée) n'est pas encore utilisé.

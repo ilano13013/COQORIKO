@@ -2,6 +2,27 @@
 
 Format inspiré de *Keep a Changelog* ; versionnage sémantique.
 
+## [1.1.0] — 2026-12-09 — Premier index réel
+
+Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, culture.gouv.fr).
+
+### Ajouté
+- Proxy de sortie pour le robot (`COQORIKO_CRAWL_PROXY`, `COQORIKO_CRAWL_CA_BUNDLE`).
+- Exploration ciblée (`--only-domains`, `--max-per-domain`).
+- `coqoriko reindex` (reconstruction de l'index depuis les documents stockés) et `coqoriko rank --quality`.
+- Variantes morphologiques à la requête (« compost » → « compostage ») ; mots composés soudés à l'index.
+- Cache de résultats en mémoire (60 s), vidé à chaque action de la console.
+- Jeu de 30 requêtes à élément connu sur l'index réel (`bench/qrels_reel_preliminaire.json`).
+
+### Corrigé (révélé par le web réel, voir RAPPORT_MVP § 5 bis)
+- Plafond de pages par domaine dépassé par un grand sitemap.
+- Plusieurs requêtes simultanées vers un même hôte (politesse).
+- Faux positifs de spam massifs (« cialis » dans « commercialiser », nombres, nom du site, longueur).
+- Contenu supprimé par erreur (classe CSS `--no-banner`) : 41 % des pages d'un site sans texte.
+- Pic de latence de 4 s (ressources linguistiques reconstruites pendant une requête).
+- Latence sur les longs documents (P95 de 1,3 s à ≈ 280 ms).
+- Mots interrogatifs obligatoires ; appels de note dans les extraits ; dates de création affichées.
+
 ## [1.0.0] — 2026-12-08 — MVP
 
 ### Ajouté

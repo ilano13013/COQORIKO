@@ -1,14 +1,15 @@
-# Bilan du MVP — COQORIKO V1.0
+# Bilan du MVP — COQORIKO V1.0 → V1.1
 
-*Date : 8 décembre 2026. Tous les chiffres ci-dessous ont été mesurés ; leur nature (corpus de
-test, corpus synthétique) est indiquée à chaque fois.*
+*Mis à jour le 9 décembre 2026 (V1.1). Tous les chiffres ci-dessous ont été mesurés ; leur nature
+(corpus de test, corpus synthétique, index réel) est indiquée à chaque fois.*
 
 ## 1. En une phrase
 La chaîne complète **URL découverte → exploration → extraction → nettoyage → dédoublonnage →
 indexation → recherche → classement → affichage** fonctionne. Elle est couverte par des tests
-automatisés sur SQLite et sur PostgreSQL. Elle n'a **pas encore été exécutée sur le web réel** :
-l'environnement de développement bloque l'accès sortant aux sites publics (refus 403 du proxy
-réseau, vérifié sur service-public.fr et fr.wikipedia.org).
+automatisés sur SQLite et sur PostgreSQL, et elle a produit un **premier index réel de 1 088 pages**
+publiques françaises (fr.wikipedia.org, insee.fr, culture.gouv.fr), seuls sites que l'environnement
+de développement autorisait. Ce premier contact avec le web réel a révélé **neuf défauts** invisibles
+sur le corpus de test ; tous sont corrigés et couverts par un test (§ 5 bis).
 
 ## 2. Fonctionnalités opérationnelles (testées)
 
@@ -28,10 +29,10 @@ réseau, vérifié sur service-public.fr et fr.wikipedia.org).
 
 | Élément | État réel |
 |---|---|
-| Index du web réel | **0 page réelle** — bloqué par le réseau de l'environnement de développement |
+| Index du web réel | **1 088 pages** sur 3 sites seulement — volume de démonstration, pas un moteur généraliste |
 | Maps, Shopping, Knowledge | Non construits ; affichés « Bientôt » dans l'interface |
 | Recherche sémantique (vecteurs) | Non construite (le classement est lexical + signaux) |
-| Racinisation | Pluriels seulement (« compost » ≠ « compostage ») |
+| Racinisation | Pluriels + variantes de la même famille ajoutées à la requête (« compost » → « compostage ») ; pas de racinisation complète |
 | Meilisearch | Adaptateur écrit, **jamais exécuté** |
 | IA générative | Testée contre un faux serveur compatible ; **aucun vrai modèle Mistral exécuté** |
 | Webmaster | Proposition d'URL uniquement (pas de vérification de propriété ni de statistiques par site) |
@@ -44,8 +45,8 @@ réseau, vérifié sur service-public.fr et fr.wikipedia.org).
 
 | Suite | Résultat |
 |---|---|
-| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence) | **65/65 réussis** |
-| Même suite sur **PostgreSQL 16** | **65/65 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
+| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy) | **78/78 réussis** |
+| Même suite sur **PostgreSQL 16** | **78/78 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
 | Test navigateur Playwright (`frontend/tests/e2e.mjs`) | **10/10 étapes** dont « aucune requête vers un hôte tiers » |
 | Sauvegarde `pg_dump` → restauration dans une base vierge | 23 documents restaurés sur 23 |
 | Typage `vue-tsc` + build Vite | OK (JS principal 44 Ko gzip) |
@@ -58,10 +59,28 @@ arrêté, page devenue 404 retirée au recrawl, reprise après interruption, mé
 égales aux comptes en base.
 
 ## 5. Nombre réel de pages indexées
-- **Web réel : 0.**
+- **Web réel : 1 088 pages** (fr.wikipedia.org 446, www.culture.gouv.fr 360, www.insee.fr 282), explorées
+  le 9 décembre 2026 en 23 min, 1 469 requêtes, robots.txt respecté (45 pages refusées), 45 `noindex`.
+  Cinq autres sites autorisés n'ont rien donné, sans contournement : 403 au robot (education.gouv.fr,
+  economie.gouv.fr), robots.txt injoignable (data.gouv.fr), redirection hors liste (service-public.fr),
+  accueil `noindex` (vie-publique.fr). Détails : [BENCHMARK.md § 3](BENCHMARK.md).
 - Corpus de test : **23 documents** sur 2 sites fictifs (25 URL explorées ; 1 refusée par robots.txt,
   1 doublon, 1 canonicalisée, 1 redirection, 3 retirées : noindex/404).
 - Test de charge : jusqu'à 50 000 documents **synthétiques** (texte aléatoire) pour mesurer la latence.
+
+## 5 bis. Défauts révélés par le web réel (tous corrigés, avec test de non-régression)
+
+| # | Défaut | Effet constaté | Correction |
+|---|---|---|---|
+| 1 | Plafond de pages par domaine vérifié après le lot | Un sitemap INSEE a mis 42 000 URL en file malgré un plafond de 500 | Compté URL par URL |
+| 2 | Politesse par créneau horaire seulement | Jusqu'à 5 requêtes simultanées sur un même hôte quand une réponse dépassait le délai | Une seule requête en cours par hôte |
+| 3 | « cialis » sans frontière de mot | 328 pages sur 640 pénalisées comme spam (« commer**cialis**er », « spé**cialis**é ») | Frontières de mots |
+| 4 | Diversité lexicale, nombres et nom du site comptés comme bourrage | Pages statistiques et longues pages pénalisées | Fenêtre fixe, nombres et nom d'hôte exclus |
+| 5 | Classe CSS `full-layout--no-banner` prise pour une bannière | **41 % des pages de culture.gouv.fr indexées sans texte** | Modificateurs BEM ignorés + garde-fou |
+| 6 | Mots composés | « plateforme » ne trouvait pas « plate-forme » | Forme soudée indexée ; `coqoriko reindex` |
+| 7 | Ressources linguistiques reconstruites pendant une requête | Pic de 4 s toutes les 5 minutes | Reconstruction en arrière-plan, construite au démarrage |
+| 8 | Étape 2 et extraits sur des articles de 50 000 caractères | 0,8 à 1,3 s par requête sur 425 pages | Analyse bornée, un seul passage, préfiltre ; P95 ≈ 280 ms |
+| 9 | Mots interrogatifs obligatoires, appels de note, dates de création | « Quel est le taux de chômage » sans réponse ; « [1],[Note 1] » dans les extraits ; article daté de 2005 | Mots vides, nettoyage, date de modification |
 
 ## 6. Performances mesurées
 Voir [BENCHMARK.md](BENCHMARK.md).
@@ -72,21 +91,29 @@ Voir [BENCHMARK.md](BENCHMARK.md).
 | Latence recherche P50 / P95 / P99 | **Synthétique 50 000 docs**, SQLite | 62 / **205** / 545 ms |
 | Objectif P95 < 300 ms | — | **Atteint jusqu'à 50 000 documents** ; P99 au-delà ; non garanti à plus grande échelle |
 | Indexation | Synthétique | 55 documents/s (un cœur, SQLite) |
-| Volume | Synthétique | 29 Ko/document (250 mots) ; ≈ 60–100 Go par million de pages réelles (projection) |
+| Volume | Synthétique | 29 Ko/document (250 mots) |
+| Volume | **Réel (1 088 pages)** | ≈ 218 Ko/page, dont 43 % pour le graphe de liens ; ≈ 200 Go par million de pages avant optimisation |
+| Latence recherche P50 / P95 / P99 | **Réel, 30 requêtes** | 128 / 262–288 / 290 ms |
+| Exploration réelle | Réel | ≈ 1 page/s par site (politesse 1 s), 645 Mo pour 1 469 requêtes |
 | Exploration des sites de test | Test | 25 URL en ≈ 1,5 s (délai de politesse de test 0,05 s) |
 | Interface | — | JS principal 44 Ko gzip, aucune ressource tierce |
 
 ## 7. Qualité de recherche
-Sur le corpus de test (20 requêtes jugées) : NDCG@10 = 0,99 ; MRR = 1,0 ; rappel@10 = 0,95.
-**Ces chiffres ne disent rien de la qualité sur le web réel** : le corpus est petit et a été écrit
-en même temps que l'algorithme. Ils servent de garde anti-régression. Une mesure significative
-exige un index réel et un jeu de jugements indépendant d'au moins 200 requêtes.
+- Corpus de test (20 requêtes) : NDCG@10 = 0,99 ; MRR = 1,0 ; rappel@10 = 0,95 — garde anti-régression,
+  sans valeur sur le web réel.
+- **Index réel, 30 requêtes à élément connu** : NDCG@10 = **0,948** ; MRR = **0,932** ; rappel@10 = **1,0**
+  (0,917 / 0,901 / 0,967 avant les corrections du § 5 bis). Jugements préliminaires rédigés par l'équipe
+  de développement : ils mesurent la capacité à retrouver une page précise, pas la pertinence générale.
+- Constat qualitatif : les pages « carrefour » (accueil de Wikipédia, éphémérides, calendriers de
+  l'INSEE) remontent encore trop souvent en positions 2 à 5.
+- Une mesure significative exige un index de taille réelle et un jeu de jugements indépendant d'au moins 200 requêtes.
 
 ## 8. Faiblesses
-1. Aucun index réel : la valeur pour un utilisateur est nulle tant que le robot n'a pas tourné sur le web.
+1. Index réel minuscule (1 088 pages, 3 sites) : la valeur pour un utilisateur reste nulle tant qu'un serveur avec accès Internet n'explore pas largement le web francophone.
 2. Classement purement lexical : les reformulations et requêtes conversationnelles seront moins bien servies que par un moteur à vecteurs.
 3. Racinisation et détection de langue rudimentaires.
-4. Index natif mono-nœud : P95 mesuré à 205 ms pour 50 000 documents ; l'objectif de 300 ms sera probablement dépassé entre 100 000 et 500 000 pages sans cache ni moteur dédié.
+4. Index natif mono-nœud : P95 de 205 ms sur 50 000 documents synthétiques et ≈ 280 ms sur 1 088 longues pages réelles ; l'objectif de 300 ms sera dépassé à plus grande échelle sans moteur dédié.
+7. Stockage : ≈ 218 Ko par page, surtout à cause des URL de liens stockées trois fois.
 5. L'extraction du contenu principal est heuristique (pas de modèle de *boilerplate*).
 6. Pas de surveillance automatique des vulnérabilités des dépendances.
 
@@ -107,7 +134,7 @@ voir DEPLOYMENT) — **à décider par le porteur du projet**.
 
 ## 11. Prochaines étapes recommandées
 1. **Décision du porteur** : choisir un hébergeur (français de préférence) et un nom de domaine — premiers coûts.
-2. Premier crawl réel de 100 000 pages francophones à partir de graines publiques, puis mesure réelle (volume, débit, latence).
+2. Crawl de 100 000 pages francophones sur ce serveur, puis mesure réelle (volume, débit, latence) ; optimisation du stockage des liens au préalable.
 3. Jeu de jugements de pertinence réel (≥ 200 requêtes) et benchmark comparatif publié avec sa méthode.
 4. Racinisation Snowball + recherche hybride lexicale/sémantique locale.
 5. Validation juridique des pages légales ; choix de la licence du code.

@@ -4,7 +4,11 @@
 Chaîne complète robot → index → classement → recherche → interface, console, sécurité, IA extractive,
 tests et benchmark sur corpus de test. Voir [RAPPORT_MVP.md](RAPPORT_MVP.md).
 
-## V1.1 — Premier index réel (priorité absolue)
+## V1.1 — Premier index réel (en cours)
+- [x] Premier index réel : 1 088 pages sur 3 sites, défauts révélés corrigés (voir RAPPORT_MVP § 5 bis).
+- [x] Jeu préliminaire de 30 requêtes à élément connu sur l'index réel.
+- [ ] Optimiser le stockage du graphe de liens (URL stockées trois fois : 43 % de la base).
+- [ ] Déclasser les pages « carrefour » (accueils, éphémérides, calendriers) sur les requêtes informationnelles.
 - [ ] Déployer sur un serveur avec accès Internet sortant (décision et budget du porteur du projet).
 - [ ] Liste de graines : sites publics français (administrations, presse, encyclopédies, universités), dans le respect de `robots.txt`.
 - [ ] Viser 100 000 puis 1 000 000 de pages ; mesurer coût disque, débit, latence (voir BENCHMARK).
@@ -13,7 +17,8 @@ tests et benchmark sur corpus de test. Voir [RAPPORT_MVP.md](RAPPORT_MVP.md).
 - [ ] Validation juridique des pages légales (mentions, CGU, confidentialité).
 
 ## V1.2 — Qualité de recherche
-- [ ] Racinisation française complète (Snowball, BSD) : « compost » ↔ « compostage ».
+- [x] Variantes morphologiques présentes dans l'index ajoutées à la requête (« compost » → « compostage »).
+- [ ] Racinisation française complète si les mesures sur l'index réel le justifient.
 - [ ] Recherche sémantique : embeddings locaux (modèle open-weight multilingue) + index vectoriel (pgvector), fusion hybride BM25 + dense.
 - [ ] Apprentissage du classement (*learning to rank*) à partir des jugements, sans données personnelles.
 - [ ] Meilleure détection de langue (n-grammes de caractères) et extraction du contenu principal.

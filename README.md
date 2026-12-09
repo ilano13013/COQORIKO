@@ -8,17 +8,18 @@ compréhension de requête, interface web et console d'administration. Il n'inte
 moteur tiers (ni Google, ni Bing, ni Yahoo, ni Brave, ni SerpAPI) : chaque résultat provient d'une
 page que COQORIKOBot a lui-même explorée, dans le respect de `robots.txt`.
 
-> **État : V1.0 — MVP fonctionnel validé sur un corpus de test local.**
-> Le pipeline complet fonctionne de bout en bout et il est couvert par des tests automatisés. Aucune page du web réel
-> n'a encore été indexée : l'environnement de développement n'a pas d'accès réseau sortant
-> vers le web public. Voir [`docs/RAPPORT_MVP.md`](docs/RAPPORT_MVP.md) pour le bilan honnête.
+> **État : V1.1 — MVP fonctionnel, premier index réel de 1 088 pages.**
+> Le pipeline complet fonctionne de bout en bout, couvert par 78 tests automatisés (SQLite et
+> PostgreSQL) et un test navigateur. Il a exploré et indexé 1 088 pages publiques françaises
+> (fr.wikipedia.org, insee.fr, culture.gouv.fr) — un volume de démonstration, pas encore un moteur
+> généraliste. Bilan honnête : [`docs/RAPPORT_MVP.md`](docs/RAPPORT_MVP.md).
 
 ## Ce qui fonctionne
 
 | Brique | État |
 |---|---|
 | **Bot** : robots.txt RFC 9309, sitemaps, politesse par domaine, crawl-delay, canonical, redirections, noindex/nofollow, 404/410, recrawl adaptatif, requêtes conditionnelles, pièges à robots, reprise après interruption, protection SSRF | ✅ testé |
-| **Index** : index inversé natif (SQLite ou PostgreSQL), champs titre/description/corps/URL/ancres, dédoublonnage exact (SHA-256) et quasi-doublons (SimHash) | ✅ testé |
+| **Index** : index inversé natif (SQLite ou PostgreSQL), champs titre/description/corps/URL/ancres, mots composés, dédoublonnage exact (SHA-256) et quasi-doublons (SimHash) | ✅ testé, 1 088 pages réelles |
 | **Rank** : BM25F, couverture, titre, phrase, proximité, autorité (graphe de liens), qualité, anti-spam, fraîcheur, profondeur d'URL, navigationnel, diversité ; poids configurables ; explication par résultat | ✅ testé |
 | **Recherche** : opérateurs `site:` `filetype:` `before:` `after:` `intitle:` `inurl:` `"…"` `-mot`, correction orthographique, synonymes, autocomplétion, intention, recherches associées | ✅ testé |
 | **Verticales** : Images, Vidéos, Actualités (à partir des pages explorées) | bêta |
@@ -42,8 +43,9 @@ Commandes principales (`.venv/bin/python -m coqoriko <commande>`) :
 | Commande | Rôle |
 |---|---|
 | `migrate` | crée/met à jour le schéma |
-| `crawl --seeds URL… [--max-pages N] [--forever]` | explore le web |
-| `rank` | recalcule l'autorité (graphe de liens) |
+| `crawl --seeds URL… [--max-pages N] [--forever] [--only-domains H…] [--max-per-domain N]` | explore le web |
+| `rank [--quality]` | recalcule l'autorité (graphe de liens) et, avec `--quality`, qualité et spam |
+| `reindex` | reconstruit l'index inversé depuis les documents stockés |
 | `serve [--with-crawler]` | API + interface sur :8080 |
 | `search "requête"` | recherche en ligne de commande |
 | `admin-create NOM --role admin` | crée un compte de console (affiche le secret TOTP) |
@@ -53,7 +55,7 @@ Commandes principales (`.venv/bin/python -m coqoriko <commande>`) :
 ## Tests
 
 ```bash
-cd backend && ../.venv/bin/pytest -q                       # 65 tests (SQLite)
+cd backend && ../.venv/bin/pytest -q                       # 78 tests (SQLite)
 COQORIKO_TEST_DB_URL=postgresql://… ../.venv/bin/pytest -q # mêmes tests sur PostgreSQL
 cd frontend && npm run test:e2e                            # parcours navigateur (Playwright)
 ```
