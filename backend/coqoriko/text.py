@@ -9,6 +9,7 @@ from functools import lru_cache
 
 _WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _APOS_RE = re.compile(r"[’'`´]")
+_COMPOUND_RE = re.compile(r"(?<![\w-])([^\W\d_]{2,})-([^\W\d_]{2,})(?![\w-])", re.UNICODE)
 _SPACE_RE = re.compile(r"\s+")
 
 STOPWORDS = {
@@ -133,3 +134,17 @@ def term_positions(tokens: list[str]) -> dict[str, list[int]]:
 def split_sentences(text: str) -> list[str]:
     parts = re.split(r"(?<=[.!?…])\s+(?=[A-ZÀ-ÖØ-Þ0-9«\"(])", text)
     return [p.strip() for p in parts if p.strip()]
+
+
+def compound_joins(text: str, limit: int = 2000) -> list[str]:
+    """Formes soudées des mots composés à trait d'union : « plate-forme » → « plateforme ».
+
+    Ajoutées à l'index en plus des deux parties, pour que « plateforme » retrouve « plate-forme »."""
+    out = []
+    for m in _COMPOUND_RE.finditer(text or ""):
+        f = fold(m.group(1) + m.group(2))
+        if len(f) <= 40:
+            out.append(stem(f))
+            if len(out) >= limit:
+                break
+    return out

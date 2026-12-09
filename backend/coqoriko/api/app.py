@@ -74,6 +74,8 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        # ressources linguistiques construites au démarrage, pas lors de la première recherche
+        await asyncio.to_thread(core.lang.refresh, True)
         if with_crawler:
             core.embedded_crawler = True
             crawler = core.make_crawler()

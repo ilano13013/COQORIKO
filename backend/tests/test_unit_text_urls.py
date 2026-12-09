@@ -50,3 +50,19 @@ def test_domain_cap_holds_within_one_batch(core, sites):
     c._load_domain_state()
     n = c.add_urls([(f"{sites.base_a}/p{i}.html", 0.5, 1, "sitemap", "page") for i in range(100)])
     assert n == 10
+
+
+def test_compound_joins():
+    from coqoriko.text import compound_joins
+
+    assert compound_joins("La plate-forme ouverte et le porte-monnaie") == ["plateforme", "portemonnaie"]
+    assert compound_joins("2024-2026, A-1, Jean-") == []  # nombres et fragments ignorés
+
+
+def test_rebuild_all_matches_fresh_index(crawled):
+    before = crawled.db.scalar("SELECT COUNT(*) FROM postings")
+    n = crawled.indexer.rebuild_all()
+    assert n == crawled.db.scalar("SELECT COUNT(*) FROM documents")
+    assert crawled.db.scalar("SELECT COUNT(*) FROM postings") >= before
+    crawled.search.clear_cache()
+    assert crawled.search.search("ratatouille", record=False).results

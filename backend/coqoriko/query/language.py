@@ -9,6 +9,7 @@ from __future__ import annotations
 import bisect
 import re
 import math
+import logging
 import threading
 import time
 from collections import defaultdict
@@ -16,6 +17,9 @@ from collections import defaultdict
 from ..config import PACKAGE_DIR
 from ..db import Database
 from ..text import ALL_STOPWORDS, fold, normalize_term, words
+
+
+log = logging.getLogger("coqoriko.query")
 
 
 def _edit_distance(a: str, b: str, max_d: int) -> int:
@@ -202,20 +206,48 @@ class LanguageResources:
         self.refresh_s = refresh_s
         self._ts = 0.0
         self._lock = threading.Lock()
+        self._build_lock = threading.Lock()
+        self._building = False
         self.spell: SpellChecker | None = None
         self.suggester: Suggester | None = None
         self.synonyms = load_synonyms()
         self.families: dict[str, list[str]] = {}
 
-    def refresh(self, force: bool = False) -> None:
-        with self._lock:
-            if not force and self.spell is not None and time.time() - self._ts < self.refresh_s:
-                return
-            vocab = self.engine.vocabulary()
-            self.spell = SpellChecker(vocab)
-            self.families = build_families(vocab)
-            self.suggester = Suggester.from_db(self.db)
+    def _build(self) -> None:
+        vocab = self.engine.vocabulary()
+        # Sur un gros index, les mots vus dans un seul document sont surtout des coquilles :
+        # ils ne servent pas de cible de correction (et le correcteur se construit 3× plus vite).
+        spell_vocab = [x for x in vocab if x[1] >= 2] if len(vocab) > 20_000 else vocab
+        spell, families, suggester = SpellChecker(spell_vocab), build_families(vocab), Suggester.from_db(self.db)
+        with self._lock:  # remplacement atomique : les requêtes en cours gardent l'ancienne version
+            self.spell, self.families, self.suggester = spell, families, suggester
             self._ts = time.time()
+
+    def refresh(self, force: bool = False) -> None:
+        """Première construction : synchrone. Ensuite, reconstruction en arrière-plan quand les
+        ressources ont plus de ``refresh_s`` secondes, sans jamais bloquer une requête."""
+        if force or self.spell is None:
+            with self._build_lock:
+                if force or self.spell is None:
+                    self._build()
+            return
+        if time.time() - self._ts < self.refresh_s or self._building:
+            return
+        with self._lock:
+            if self._building:
+                return
+            self._building = True
+
+        def run():
+            try:
+                with self._build_lock:
+                    self._build()
+            except Exception:  # une erreur de reconstruction ne doit pas interrompre le service
+                log.exception("reconstruction des ressources linguistiques")
+            finally:
+                self._building = False
+
+        threading.Thread(target=run, name="coqoriko-lang-refresh", daemon=True).start()
 
     def correct_query(self, surface: list[str]) -> tuple[str | None, list[str]]:
         """Renvoie (requête corrigée affichable, termes corrigés) ou (None, [])."""

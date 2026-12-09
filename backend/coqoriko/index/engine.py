@@ -17,7 +17,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from ..db import Database
-from ..text import analyze
+from ..text import analyze, compound_joins
 
 FIELDS = ("title", "desc", "body", "url", "anchor")
 MAX_BODY_TOKENS = 20_000
@@ -47,10 +47,11 @@ class IndexStats:
 
 
 def tokenize_fields(title: str, description: str, body: str, url_text: str, anchor: str) -> dict[str, list[str]]:
+    body_part = (body or "")[: MAX_BODY_TOKENS * 12]
     return {
-        "title": analyze(title),
-        "desc": analyze(description),
-        "body": analyze(body, max_tokens=MAX_BODY_TOKENS),
+        "title": analyze(title) + compound_joins(title),
+        "desc": analyze(description) + compound_joins(description),
+        "body": analyze(body, max_tokens=MAX_BODY_TOKENS) + compound_joins(body_part),
         "url": analyze(url_text),
         "anchor": analyze(anchor, max_tokens=2000),
     }

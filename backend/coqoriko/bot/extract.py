@@ -20,9 +20,25 @@ from .urls import normalize_url
 
 _BOILERPLATE_TAGS = ["script", "style", "noscript", "template", "svg", "canvas", "iframe", "object", "embed",
                      "form", "button", "select", "input", "textarea", "nav", "footer", "aside", "header"]
-_BOILERPLATE_HINT = re.compile(
-    r"(^|[\s_-])(nav|navbar|menu|footer|sidebar|cookie|consent|banner|breadcrumb|share|social|newsletter|"
-    r"advert|ads|promo|popup|modal|related|comments?)([\s_-]|$)", re.I)
+_BOILERPLATE_WORDS = {"nav", "navbar", "navigation", "menu", "footer", "sidebar", "cookie", "cookies", "consent",
+                      "banner", "breadcrumb", "share", "social", "newsletter", "advert", "ads", "promo", "popup",
+                      "modal", "related", "comment", "comments"}
+
+
+def _is_boilerplate_hint(el) -> bool:
+    """Indices de gabarit dans id/role/class. Les modificateurs BEM sont ignorés :
+    « fr-breadcrumb__list » → gabarit ; « full-layout--no-banner » (modificateur) → non."""
+    role = (el.get("role") or "").lower()
+    if role in ("navigation", "banner", "contentinfo", "complementary", "search"):
+        return True
+    names = (el.get("class") or "").split() + (el.get("id") or "").split()
+    for name in names:
+        base = name.lower().split("--", 1)[0]
+        if any(part in _BOILERPLATE_WORDS for part in re.split(r"[-_]+", base)):
+            return True
+    return False
+
+
 _WS = re.compile(r"[ \t\r\f\v]+")
 _NL = re.compile(r"\n{3,}")
 _BLOCK_TAGS = {"p", "div", "section", "article", "main", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -344,13 +360,16 @@ def extract(html: str | bytes, url: str, headers_robots: str = "", bot_token: st
     for el in list(root.iter(*_BOILERPLATE_TAGS)):
         if el.getparent() is not None:
             el.drop_tree()
+    total_len = len(root.text_content()) or 1
     for el in list(root.iter()):
         if not isinstance(el.tag, str) or el.getparent() is None:
             continue
         if el.tag.lower() in ("main", "article", "body"):
             continue
-        hint = f"{el.get('class') or ''} {el.get('id') or ''} {el.get('role') or ''}"
-        if hint.strip() and _BOILERPLATE_HINT.search(hint):
+        if _is_boilerplate_hint(el):
+            # garde-fou : un indice de nom ne suffit pas à supprimer l'essentiel de la page
+            if len(el.text_content()) > 0.5 * total_len and total_len > 2000:
+                continue
             el.drop_tree()
         elif (el.get("hidden") is not None or el.get("aria-hidden") == "true"
               or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", el.get("style") or "", re.I)):

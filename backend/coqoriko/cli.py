@@ -5,6 +5,7 @@ import argparse
 import asyncio
 import getpass
 import json
+import time
 import logging
 import sys
 from pathlib import Path
@@ -64,6 +65,13 @@ def cmd_rank(a):
     if a.quality:
         print(json.dumps({"qualite": rescore_all(core.db)}, ensure_ascii=False))
     print(json.dumps(compute_authority(core.db), ensure_ascii=False))
+
+
+def cmd_reindex(a):
+    core = _core()
+    t0 = time.time()
+    n = core.indexer.rebuild_all(progress=lambda k: print(f"  {k} documents", flush=True) if k % 1000 == 0 else None)
+    print(json.dumps({"reindexes": n, "duree_s": round(time.time() - t0, 1)}, ensure_ascii=False))
 
 
 def cmd_serve(a):
@@ -173,6 +181,7 @@ def main(argv=None):
     sp = sub.add_parser("rank", help="recalculer l'autorité (graphe des liens)")
     sp.add_argument("--quality", action="store_true", help="recalculer aussi qualité et spam de chaque document")
     sp.set_defaults(f=cmd_rank)
+    sub.add_parser("reindex", help="reconstruire l'index inversé depuis les documents stockés").set_defaults(f=cmd_reindex)
     sp = sub.add_parser("serve", help="lancer l'API et l'interface")
     sp.add_argument("--host", default="127.0.0.1")
     sp.add_argument("--port", type=int, default=8080)

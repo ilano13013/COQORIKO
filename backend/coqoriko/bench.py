@@ -43,6 +43,8 @@ def evaluate(search, qrels: dict, weights: dict | None = None, k: int = 10) -> d
     per_query = []
     lat = []
     zero = 0
+    if getattr(search, "lang", None) is not None:
+        search.lang.refresh()  # construction initiale hors chronométrage (faite au démarrage du serveur)
     ttl = getattr(search, "cache_ttl", 0)
     if ttl:
         search.cache_ttl = 0  # latences mesurées sans cache de résultats

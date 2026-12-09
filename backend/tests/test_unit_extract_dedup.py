@@ -72,3 +72,18 @@ def test_spam_phrases_need_word_boundaries():
         assert not SPAM_PHRASES.search(ok), ok
     assert SPAM_PHRASES.search("acheter du cialis pas cher")
     assert SPAM_PHRASES.search("Casino en ligne : bonus")
+
+
+def test_bem_modifier_does_not_drop_main_content():
+    """Régression du web réel : « full-layout--no-banner » faisait disparaître tout le contenu."""
+    from coqoriko.bot.extract import extract
+
+    body = "<p>" + "La plate-forme ouverte du patrimoine rassemble les inventaires nationaux. " * 8 + "</p>"
+    html = f"""<html><head><title>POP</title></head><body>
+      <nav class="fr-breadcrumb navigation"><a href="/">Accueil</a> › Bases</nav>
+      <main><div class="full-layout full-layout--no-banner">{body}</div>
+      <div class="fr-follow"><div class="fr-follow__newsletter">Abonnez-vous à notre lettre</div></div></main>
+    </body></html>"""
+    ex = extract(html, "https://exemple.fr/pop")
+    assert "inventaires nationaux" in ex.text
+    assert "Abonnez-vous" not in ex.text and "Accueil" not in ex.text

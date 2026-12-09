@@ -1,0 +1,186 @@
+{
+ "name": "web-réel-préliminaire (30 requêtes à élément connu)",
+ "description": "Requêtes dont la page cible est connue et sans ambiguïté, sur l'index réel de décembre 2026 (fr.wikipedia.org, insee.fr, culture.gouv.fr ; 1 088 pages). Jugements rédigés par l'équipe de développement : à remplacer par un jeu indépendant. Ne mesure que la capacité à retrouver une page précise, pas la pertinence générale.",
+ "queries": [
+  {
+   "q": "Aristide Briand",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Aristide_Briand": 3
+   }
+  },
+  {
+   "q": "loi 1905 laïcité",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Loi_du_9_d%C3%A9cembre_1905_concernant_la_s%C3%A9paration_des_%C3%89glises_et_de_l'%C3%89tat": 3
+   }
+  },
+  {
+   "q": "musée d'orsay",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Mus%C3%A9e_d'Orsay": 3
+   }
+  },
+  {
+   "q": "révolution française",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/R%C3%A9volution_fran%C3%A7aise": 3
+   }
+  },
+  {
+   "q": "Louis XIV",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Louis_XIV": 3
+   }
+  },
+  {
+   "q": "roi soleil",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Louis_XIV": 3
+   }
+  },
+  {
+   "q": "Lyon",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Lyon": 3
+   }
+  },
+  {
+   "q": "Sébastien Lecornu",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/S%C3%A9bastien_Lecornu": 3
+   }
+  },
+  {
+   "q": "dette publique",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Dette_publique": 3
+   }
+  },
+  {
+   "q": "Antarctique",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Antarctique": 3
+   }
+  },
+  {
+   "q": "la croisette cannes",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/La_Croisette": 3
+   }
+  },
+  {
+   "q": "organisation internationale de la francophonie",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Organisation_internationale_de_la_francophonie": 3
+   }
+  },
+  {
+   "q": "Ancien Régime",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Ancien_R%C3%A9gime": 3
+   }
+  },
+  {
+   "q": "risque de tremblement de terre en France",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Risque_sismique_en_France": 3
+   }
+  },
+  {
+   "q": "drapeau bleu blanc rouge",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Drapeau_de_la_France": 3
+   }
+  },
+  {
+   "q": "liste des empereurs byzantins",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Liste_des_empereurs_byzantins": 3
+   }
+  },
+  {
+   "q": "programme lunaire soviétique",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Programme_lunaire_habit%C3%A9_sovi%C3%A9tique": 3
+   }
+  },
+  {
+   "q": "épidémie ebola 2026",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/%C3%89pid%C3%A9mie_de_maladie_%C3%A0_virus_Ebola_de_2026": 3
+   }
+  },
+  {
+   "q": "terres australes et antarctiques",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Terres_australes_et_antarctiques_fran%C3%A7aises": 3
+   }
+  },
+  {
+   "q": "taux de chômage",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Taux_de_ch%C3%B4mage": 3
+   }
+  },
+  {
+   "q": "chômage troisième trimestre 2026",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9118603": 3
+   }
+  },
+  {
+   "q": "PIB troisième trimestre 2026",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9165918": 3
+   }
+  },
+  {
+   "q": "prix à la consommation novembre 2026",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9161375": 3
+   }
+  },
+  {
+   "q": "données d'état civil insee",
+   "relevant": {
+    "https://www.insee.fr/fr/information/1303477": 3
+   }
+  },
+  {
+   "q": "classification des fonctions de consommation des ménages",
+   "relevant": {
+    "https://www.insee.fr/fr/information/2493507": 3
+   }
+  },
+  {
+   "q": "prêt de la tapisserie de Bayeux",
+   "relevant": {
+    "https://www.culture.gouv.fr/dossiers/tapisserie-de-bayeux-un-pret-historique": 3
+   }
+  },
+  {
+   "q": "grand prix national de l'architecture",
+   "relevant": {
+    "https://www.culture.gouv.fr/thematiques/architecture/architecture-et-cadre-de-vie/palmares-d-architecture/le-grand-prix-national-de-l-architecture": 3
+   }
+  },
+  {
+   "q": "DRAC Occitanie",
+   "relevant": {
+    "https://www.culture.gouv.fr/regions/drac-occitanie": 3
+   }
+  },
+  {
+   "q": "plateforme ouverte du patrimoine",
+   "relevant": {
+    "https://www.culture.gouv.fr/rechercher-une-publication-du-ministere-de-la-culture/bases-de-donnees/la-plate-forme-ouverte-du-patrimoine-pop": 3
+   }
+  },
+  {
+   "q": "poids économique de la culture 2024",
+   "relevant": {
+    "https://www.culture.gouv.fr/espace-documentation/departement-des-etudes-de-la-prospective-des-statistiques-et-de-la-documentation-deps/publications/collections-de-synthese/culture-chiffres-2007-2026/le-poids-economique-direct-de-la-culture-en-2024-cc-2026-3": 3
+   }
+  }
+ ]
+}

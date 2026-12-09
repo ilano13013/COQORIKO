@@ -165,6 +165,26 @@ class Indexer:
         self.engine.upsert(doc_id, tokens, doc_for_engine)
         return IndexOutcome(status, doc_id)
 
+    def rebuild_all(self, progress=None) -> int:
+        """Reconstruit l'index inversé à partir des documents stockés (sans nouvelle exploration).
+
+        À utiliser après une évolution de l'analyse du texte ; intègre aussi les textes d'ancre des
+        liens découverts après la première indexation d'une page."""
+        n, last = 0, 0
+        while True:
+            rows = self.db.query("SELECT * FROM documents WHERE id > ? ORDER BY id LIMIT 200", (last,))
+            if not rows:
+                break
+            for d in rows:
+                last = d["id"]
+                utext, anchor = url_text(d["url"]), self._anchors_for(d["url"])
+                tokens = tokenize_fields(d["title"] or "", d["description"] or "", d["content"] or "", utext, anchor)
+                self.engine.upsert(d["id"], tokens, dict(d, url_text=utext, anchor=anchor))
+                n += 1
+            if progress:
+                progress(n)
+        return n
+
     def remove_doc(self, doc_id: int) -> None:
         self.engine.delete(doc_id)
         with self.db.transaction():

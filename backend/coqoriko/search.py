@@ -21,7 +21,7 @@ from .query.language import LanguageResources
 from .query.parser import QueryPlan, parse_query
 from .rank.ranker import Scored, bm25f, diversify, freshness, merge_weights, url_depth_score
 from .settings_store import get_setting
-from .text import analyze, fold, normalize_term, split_sentences, words
+from .text import ALL_STOPWORDS, analyze, fold, normalize_term, split_sentences, stem, words
 
 META_COLS = ("id, url, canonical_url, domain, title, description, lang, country, published_at, modified_at, crawled_at, "
              "content_type, category, authority, quality, spam_score, len_title, len_desc, len_body, len_url, len_anchor, "
@@ -74,8 +74,19 @@ def _highlight_segments(text: str, qterms: set[str]) -> list[dict]:
     return merged
 
 
+_ACCENTS = str.maketrans({**{c: b for c, b in zip("àâäáãåçéèêëíìîïñóòôöõúùûüýÿ", "aaaaaaceeeeiiiinooooouuuuyy")},
+                          "œ": "oe", "æ": "ae", "’": "'"})
+
+
+def _fast_fold(text: str) -> str:
+    """Minuscules sans accents, en C (str.translate) : préfiltre rapide, pas une normalisation complète."""
+    return text.lower().translate(_ACCENTS)
+
+
 def make_snippet(content: str, description: str, qterms: set[str], max_len: int = 280) -> tuple[str, list[dict]]:
     best, best_score = "", -1.0
+    prefixes = {t[:4] for t in qterms if t}
+    n_q = len(qterms)
     sents: list[tuple[int, str]] = []
     for li, line in enumerate(content[:60000].split("\n") if content else []):
         for x in split_sentences(line):
@@ -84,6 +95,10 @@ def make_snippet(content: str, description: str, qterms: set[str], max_len: int 
         if len(s) < 25 or (len(s) < 90 and not re.search(r"[.!?…:;]$", s) and s == s.strip() and i < len(sents) - 1
                            and sents[i + 1][0] != li):
             continue  # titres de section : on préfère une phrase complète
+        if i >= 5 and prefixes:
+            ff = _fast_fold(s)
+            if not any(p in ff for p in prefixes):
+                continue  # aucun terme de la requête possible dans cette phrase
         toks = {normalize_term(w) for w in words(s)}
         hit = len(toks & qterms)
         score = hit + (0.3 if i < 5 else 0) - (0.002 * len(s) if len(s) > max_len else 0) - (0.6 if len(s) < 60 else 0)
@@ -91,6 +106,8 @@ def make_snippet(content: str, description: str, qterms: set[str], max_len: int 
             best, best_score = s, score
             if i + 1 < len(sents) and len(s) < 120 and sents[i + 1][0] == li:
                 best = s + " " + sents[i + 1][1]
+        if n_q and hit >= n_q and i >= 5 and len(s) >= 60:
+            break  # phrase complète contenant tous les termes : une suivante ne peut pas faire mieux
     if best_score <= 0.3 and description:
         best = description
     if not best:
@@ -422,9 +439,10 @@ class SearchService:
             for s in top:
                 body = contents.get(s.doc_id, "")
                 ftitle = " ".join(fold(x) for x in words(s.doc.get("title") or ""))
-                fbody = None
-                if plan.phrases or plan.excluded_phrases:
-                    fbody = " ".join(fold(x) for x in words(body))
+                full_needed = bool(plan.phrases or plan.excluded_phrases)
+                folded = [fold(x) for x in words(body if full_needed else body[:STAGE2_CHARS])]
+                fbody = " ".join(folded)
+                if full_needed:
                     if any(ph not in fbody and ph not in ftitle for ph in plan.phrases):
                         continue
                     if any(ph in fbody or ph in ftitle for ph in plan.excluded_phrases):
@@ -433,14 +451,16 @@ class SearchService:
                 if query_phrase:
                     if query_phrase in ftitle:
                         ph = 1.0
-                    else:
-                        fbody = fbody if fbody is not None else " ".join(fold(x) for x in words(body[:STAGE2_CHARS]))
-                        if query_phrase in fbody:
-                            ph = 0.6
+                    elif query_phrase in fbody:
+                        ph = 0.6
                 if plan.phrases:
                     ph = max(ph, 0.8)
                 s.features["phrase"] = ph
-                s.features["proximity"] = _proximity(analyze(body[:STAGE2_CHARS], max_tokens=5000), required) if len(required) >= 2 else 0.0
+                if len(required) >= 2:
+                    terms = [stem(f) for f in folded[:6000] if len(f) <= 40 and f not in ALL_STOPWORDS][:5000]
+                    s.features["proximity"] = _proximity(terms, required)
+                else:
+                    s.features["proximity"] = 0.0
                 s.score = self._combine(s.features, w, fresh_w)
                 keep.append(s)
             items = keep + ([] if plan.phrases else items[STAGE2:])

@@ -222,3 +222,20 @@ def test_rescore_quality_keeps_spam_detection(crawled):
     assert res["documents"] == crawled.db.scalar("SELECT COUNT(*) FROM documents")
     spam = crawled.db.query_one("SELECT spam_score FROM documents WHERE url LIKE '%/spam/casino.html'")
     assert spam and spam["spam_score"] >= 0.3
+
+
+def test_language_refresh_never_blocks_a_query(crawled):
+    import time as _t
+
+    lang = crawled.lang
+    lang.refresh(force=True)
+    before = lang._ts
+    lang.refresh_s = 0
+    t0 = _t.perf_counter()
+    lang.refresh()  # périmé : reconstruction lancée en arrière-plan
+    assert _t.perf_counter() - t0 < 0.05
+    deadline = _t.time() + 10
+    while lang._building or lang._ts == before:
+        assert _t.time() < deadline
+        _t.sleep(0.02)
+    assert lang.spell is not None and lang._ts > before
