@@ -96,7 +96,21 @@ en deux parties (« plate-forme » pour « plateforme »). Latence : mêmes vale
 
 **Limite de méthode** : ces corrections ont été diagnostiquées sur ces mêmes 30 requêtes. Elles
 corrigent des règles générales (aucun poids n'a été ajusté), mais le gain mesuré est probablement
-optimiste : un jeu de contrôle indépendant, constitué sans regarder les résultats, reste à établir.
+optimiste. D'où le jeu de contrôle ci-dessous.
+
+### Jeu de contrôle — 19 requêtes (`bench/qrels_reel_controle.json`)
+20 pages tirées au hasard (graine 20261209) parmi les pages non suspectes de plus de 150 mots ;
+la page POP, déjà dans le jeu de diagnostic, est écartée. Requêtes rédigées **avant** toute
+recherche, mesure unique, aucun réglage ensuite.
+
+| Jeu | NDCG@10 | MRR | Rappel@10 |
+|---|---|---|---|
+| Diagnostic (30 requêtes, ayant servi aux corrections) | 0,988 | 0,983 | 1,000 |
+| **Contrôle (19 requêtes, jamais utilisées pour régler)** | **0,974** | **0,965** | **1,000** |
+
+L'écart est faible : les corrections ne semblent pas surajustées. Seul échec : « fuseau horaire
+utc-10 » (rang 3, « UTC+10:00 » passe devant) — le signe est perdu à l'analyse lexicale ; à traiter
+sans réutiliser ce jeu pour mesurer le gain.
 
 ### Volume
 Base SQLite avant la migration 0002 : 237 Mo pour 1 088 pages (27 Mo de texte), soit ≈ 218 Ko par

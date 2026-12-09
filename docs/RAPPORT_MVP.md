@@ -106,8 +106,9 @@ Voir [BENCHMARK.md](BENCHMARK.md).
 - **Index réel, 30 requêtes à élément connu** : NDCG@10 = **0,988** ; MRR = **0,983** ; rappel@10 = **1,0**
   (0,917 / 0,901 / 0,967 avant les corrections du § 5 bis). Jugements préliminaires rédigés par l'équipe
   de développement : ils mesurent la capacité à retrouver une page précise, pas la pertinence générale.
-  Les corrections ont été diagnostiquées sur ces mêmes requêtes : gain probablement optimiste tant
-  qu'un jeu de contrôle indépendant n'a pas été mesuré.
+  Les corrections ont été diagnostiquées sur ces mêmes requêtes ; un **jeu de contrôle** de 19 requêtes
+  tirées au hasard et rédigées avant toute recherche donne NDCG@10 = **0,974**, MRR = **0,965**,
+  rappel@10 = 1,0 (mesure unique, sans réglage).
 - Constat qualitatif : les pages « carrefour » (accueil de Wikipédia, éphémérides, calendriers de
   l'INSEE) remontent encore trop souvent en positions 2 à 5.
 - Une mesure significative exige un index de taille réelle et un jeu de jugements indépendant d'au moins 200 requêtes.

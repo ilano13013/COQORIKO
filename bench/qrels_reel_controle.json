@@ -1,0 +1,120 @@
+{
+ "name": "web-réel-contrôle (19 requêtes à élément connu, tirage aléatoire)",
+ "description": "Jeu de contrôle indépendant du jeu de diagnostic : 20 pages tirées au hasard (graine 20261209) parmi les pages non suspectes de plus de 150 mots, hors pages d'aide de Wikipédia ; la page déjà présente dans le jeu de diagnostic (POP) est écartée. Requêtes rédigées avant toute recherche, mesure unique, aucun réglage ensuite. Jugements de l'équipe de développement, non indépendants.",
+ "queries": [
+  {
+   "q": "décès par jour par département",
+   "relevant": {
+    "https://www.insee.fr/fr/information/4470857": 3
+   }
+  },
+  {
+   "q": "entreprises Poinson-lès-Grancey",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9027553?geo=COM-52395": 3
+   }
+  },
+  {
+   "q": "secret statistique insee",
+   "relevant": {
+    "https://www.insee.fr/fr/information/1300624": 3
+   }
+  },
+  {
+   "q": "fuseau horaire utc-10",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/UTC%E2%88%9210:00": 3
+   }
+  },
+  {
+   "q": "définition de l'état",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/%C3%89tat": 3
+   }
+  },
+  {
+   "q": "œuvres spoliées MNR musées nationaux",
+   "relevant": {
+    "https://www.culture.gouv.fr/nous-connaitre/organisation-du-ministere/le-secretariat-general/mission-de-recherche-et-de-restitution-des-biens-culturels-spolies-entre-1933-et-1945/biens-musees-nationaux-recuperation-mnr": 3
+   }
+  },
+  {
+   "q": "histoire du drapeau français",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Drapeau_de_la_France": 3
+   }
+  },
+  {
+   "q": "continent amérique du nord",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Am%C3%A9rique_du_Nord": 3
+   }
+  },
+  {
+   "q": "label ville d'art et d'histoire",
+   "relevant": {
+    "https://www.culture.gouv.fr/aides-demarches/protections-labels-et-appellations/label-ville-et-pays-d-art-et-d-histoire": 3
+   }
+  },
+  {
+   "q": "vacances culturelles ministère",
+   "relevant": {
+    "https://www.culture.gouv.fr/evenements-nationaux/vacances-culturelles": 3
+   }
+  },
+  {
+   "q": "nombre d'établissements Poiseul",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9027553?geo=COM-52397": 3
+   }
+  },
+  {
+   "q": "président de l'assemblée nationale",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Pr%C3%A9sident_de_l'Assembl%C3%A9e_nationale_(France)": 3
+   }
+  },
+  {
+   "q": "FRAC fonds régional d'art contemporain label",
+   "relevant": {
+    "https://www.culture.gouv.fr/aides-demarches/protections-labels-et-appellations/label-fonds-regional-d-art-contemporain": 3
+   }
+  },
+  {
+   "q": "archéologie en france ministère",
+   "relevant": {
+    "https://www.culture.gouv.fr/regions/dac-martinique/disciplines-et-secteurs/archeologie/l-archeologie-en-france": 3
+   }
+  },
+  {
+   "q": "réunification de chypre",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/R%C3%A9unification_de_Chypre": 3
+   }
+  },
+  {
+   "q": "politique des musées ministère de la culture",
+   "relevant": {
+    "https://www.culture.gouv.fr/thematiques/musees": 3
+   }
+  },
+  {
+   "q": "entreprises à Thivet",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9027553?geo=COM-52488": 3
+   }
+  },
+  {
+   "q": "établissements Osne-le-Val 2024",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9027553?geo=COM-52370": 3
+   }
+  },
+  {
+   "q": "drac nouvelle aquitaine",
+   "relevant": {
+    "https://www.culture.gouv.fr/regions/drac-nouvelle-aquitaine": 3
+   }
+  }
+ ]
+}

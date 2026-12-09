@@ -9,6 +9,8 @@ tests et benchmark sur corpus de test. Voir [RAPPORT_MVP.md](RAPPORT_MVP.md).
 - [x] Jeu préliminaire de 30 requêtes à élément connu sur l'index réel.
 - [x] Optimiser le stockage du graphe de liens (migration 0002 : −35 % sur l'index réel).
 - [ ] Compresser les listes inversées (désormais le premier poste de stockage).
+- [ ] Signes dans les requêtes (« utc-10 » / « UTC+10 ») : perdus à l'analyse lexicale (jeu de contrôle).
+- [ ] Jeu de jugements par des évaluateurs extérieurs à l'équipe.
 - [ ] Déclasser les pages « carrefour » (accueils, éphémérides, calendriers) sur les requêtes informationnelles.
 - [ ] Déployer sur un serveur avec accès Internet sortant (décision et budget du porteur du projet).
 - [ ] Liste de graines : sites publics français (administrations, presse, encyclopédies, universités), dans le respect de `robots.txt`.
