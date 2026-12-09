@@ -11,6 +11,7 @@ export interface WebResult {
   snippet_segments: Segment[]
   lang: string | null
   published_at: number | null
+  date?: number | null
   category: string | null
   crawled_at: number | null
   score?: number

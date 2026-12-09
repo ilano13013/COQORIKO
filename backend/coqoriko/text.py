@@ -148,3 +148,12 @@ def compound_joins(text: str, limit: int = 2000) -> list[str]:
             if len(out) >= limit:
                 break
     return out
+
+
+# Appels de note des encyclopédies (« [1] », « [Note 2] », « [réf. nécessaire] ») : retirés des
+# extraits pour ne pas être confondus avec les citations de COQORIKO.
+_REF_MARKS = re.compile(r"(?:\s*,?\s*\[(?:\d{1,3}|[a-z]|[Nn]ote \d+|n \d+|réf\. [a-zé]+|[A-Z][a-z]+ \?)\])+")
+
+
+def strip_reference_marks(text: str) -> str:
+    return _REF_MARKS.sub("", text)

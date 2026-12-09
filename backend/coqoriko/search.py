@@ -21,7 +21,7 @@ from .query.language import LanguageResources
 from .query.parser import QueryPlan, parse_query
 from .rank.ranker import Scored, bm25f, diversify, freshness, merge_weights, url_depth_score
 from .settings_store import get_setting
-from .text import ALL_STOPWORDS, analyze, fold, normalize_term, split_sentences, stem, words
+from .text import ALL_STOPWORDS, analyze, fold, normalize_term, split_sentences, stem, strip_reference_marks, words
 
 META_COLS = ("id, url, canonical_url, domain, title, description, lang, country, published_at, modified_at, crawled_at, "
              "content_type, category, authority, quality, spam_score, len_title, len_desc, len_body, len_url, len_anchor, "
@@ -89,7 +89,7 @@ def make_snippet(content: str, description: str, qterms: set[str], max_len: int 
     n_q = len(qterms)
     sents: list[tuple[int, str]] = []
     for li, line in enumerate(content[:60000].split("\n") if content else []):
-        for x in split_sentences(line):
+        for x in split_sentences(strip_reference_marks(line)):
             sents.append((li, x))
     for i, (li, s) in enumerate(sents[:600]):
         if len(s) < 25 or (len(s) < 90 and not re.search(r"[.!?…:;]$", s) and s == s.strip() and i < len(sents) - 1
@@ -290,7 +290,11 @@ class SearchService:
         resp.total_is_estimate = total >= MAX_CANDIDATES_META
         start = (page - 1) * per_page
         page_items = scored[start:start + per_page]
-        qterms = set(plan.terms) | set(plan.optional_terms) | set(plan.intitle) | set(self.lang.expand(plan.terms))
+        # termes significatifs uniquement : les mots vides optionnels (« du », « de »…) ne choisissent
+        # ni ne colorent les extraits
+        qterms = set(plan.terms) | set(plan.intitle) | set(self.lang.expand(plan.terms))
+        if not qterms:
+            qterms = set(plan.optional_terms)
         for ph in plan.phrases:
             qterms |= set(analyze(ph, keep_stopwords=True))
         if vertical == "images":
@@ -310,6 +314,9 @@ class SearchService:
                     "title_segments": _highlight_segments(d.get("title") or d["url"], qterms),
                     "snippet": snippet, "snippet_segments": segs, "lang": d.get("lang"),
                     "published_at": d.get("published_at"), "category": d.get("category"),
+                    # date affichée : publication pour l'actualité, sinon dernière modification connue
+                    "date": (d.get("published_at") if d.get("category") == "news"
+                             else d.get("modified_at") or d.get("published_at")),
                     "crawled_at": d.get("crawled_at"),
                 }
                 if explain:

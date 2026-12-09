@@ -146,7 +146,7 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
               <template v-for="(s, i) in r.title_segments" :key="i"><mark v-if="s.h">{{ s.t }}</mark><template v-else>{{ s.t }}</template></template>
             </a></h3>
             <p class="snip">
-              <span v-if="r.published_at" class="date">{{ formatDate(r.published_at) }} — </span>
+              <span v-if="r.date" class="date">{{ formatDate(r.date) }} — </span>
               <template v-for="(s, i) in r.snippet_segments" :key="i"><b v-if="s.h">{{ s.t }}</b><template v-else>{{ s.t }}</template></template>
               <span v-if="!r.snippet_segments.length" class="muted">Aucun extrait disponible (directive du site).</span>
             </p>

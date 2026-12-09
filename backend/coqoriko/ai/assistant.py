@@ -21,7 +21,7 @@ import re
 import urllib.request
 
 from ..search import SearchService
-from ..text import normalize_term, split_sentences, words
+from ..text import normalize_term, split_sentences, strip_reference_marks, words
 
 MAX_SOURCES = 5
 INJECTION_PATTERNS = re.compile(
@@ -40,15 +40,6 @@ def sanitize_source(text: str, limit: int = 1500) -> str:
     t = INJECTION_PATTERNS.sub("[…]", text)
     t = t.replace("<", "‹").replace(">", "›")
     return t[:limit]
-
-
-# Appels de note des encyclopédies (« [1] », « [Note 2] », « [réf. nécessaire] ») : retirés des
-# extraits pour ne pas être confondus avec les citations de COQORIKO.
-_REF_MARKS = re.compile(r"(?:\s*,?\s*\[(?:\d{1,3}|[a-z]|[Nn]ote \d+|n \d+|réf\. [a-zé]+|[A-Z][a-z]+ \?)\])+")
-
-
-def strip_reference_marks(text: str) -> str:
-    return _REF_MARKS.sub("", text)
 
 
 class Assistant:
@@ -109,14 +100,15 @@ class Assistant:
         return {**base, **self._extractive(sources)}
 
     def _extractive(self, sources: list[dict]) -> dict:
+        """Jusqu'à 4 extraits : 2 de la meilleure source, puis 1 par source, 3 sources au plus
+        (au-delà, les passages deviennent périphériques à la question)."""
         answer, seen = [], set()
-        for s in sources:
-            for p in s["passages"][:2]:
+        for rank, s in enumerate(sources[:3]):
+            for p in s["passages"][: 2 if rank == 0 else 1]:
                 if p in seen:
                     continue
                 seen.add(p)
                 answer.append({"text": p, "citations": [s["n"]]})
-                break
             if len(answer) >= 4:
                 break
         return {"mode": "extractif", "answer": answer,
