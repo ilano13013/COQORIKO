@@ -124,6 +124,12 @@ MRR 0,932) ; latence inchangée aux fluctuations de mesure près (P95 257–311 
 263–298 ms avant, trois passes chacune, même machine). Projection grossière : ≈ 140 Go par
 million de pages, à confirmer à plus grande échelle.
 
+Migration 0003 (listes inversées rangées par terme puis impact, l'index `(term, impact)` supprimé) :
+**140 Mo, soit ≈ 129 Ko par page** (−41 % depuis l'index initial). Listes inversées : 54 Mo
+(table 31 Mo + index par document 23 Mo). Pertinence identique ; latence inchangée aux
+fluctuations près (temps CPU, 49 requêtes, cinq passes × deux séries : P50 médian ≈ 148 ms après
+contre ≈ 155 ms avant).
+
 ## Reproduire
 ```bash
 cd backend

@@ -87,7 +87,8 @@ Schéma : `backend/coqoriko/migrations/0001_initial.sql`. Les requêtes des util
 - Pas de recherche sémantique vectorielle (prévu : embeddings locaux + index HNSW, ex. pgvector).
 - Racinisation limitée aux pluriels ; les dérivés (« compost » → « compostage ») sont ajoutés à la requête
   comme des synonymes pondérés, à partir des familles de mots présentes dans l'index.
-- Stockage : ≈ 142 Ko par page réelle depuis la migration 0002 (≈ 218 Ko avant). Les liens sont indexés par une empreinte
+- Stockage : ≈ 129 Ko par page réelle depuis les migrations 0002 et 0003 (≈ 218 Ko avant). Les listes inversées
+  ont pour clé `(term, impact, doc_id)` : « les meilleurs documents d'un terme » est un parcours de clé primaire. Les liens sont indexés par une empreinte
   64 bits de l'URL de destination (`dst_hash`, calcul identique en SQLite et PostgreSQL) ; l'URL n'est stockée qu'une
   fois. En SQLite, `links` et `postings` sont des tables `WITHOUT ROWID`.
 - Index natif mono-nœud : P95 de 205 ms mesuré à 50 000 documents synthétiques ; au-delà de quelques centaines de milliers de pages, un cache et un moteur dédié (Tantivy/Meilisearch) seront nécessaires.

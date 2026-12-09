@@ -8,7 +8,8 @@ tests et benchmark sur corpus de test. Voir [RAPPORT_MVP.md](RAPPORT_MVP.md).
 - [x] Premier index réel : 1 088 pages sur 3 sites, défauts révélés corrigés (voir RAPPORT_MVP § 5 bis).
 - [x] Jeu préliminaire de 30 requêtes à élément connu sur l'index réel.
 - [x] Optimiser le stockage du graphe de liens (migration 0002 : −35 % sur l'index réel).
-- [ ] Compresser les listes inversées (désormais le premier poste de stockage).
+- [x] Ranger les listes inversées par impact (migration 0003 : 154 → 140 Mo).
+- [ ] Compresser les listes inversées (codage delta par blocs), au-delà de ce que permet SQL.
 - [ ] Signes dans les requêtes (« utc-10 » / « UTC+10 ») : perdus à l'analyse lexicale (jeu de contrôle).
 - [ ] Jeu de jugements par des évaluateurs extérieurs à l'équipe.
 - [ ] Déclasser les pages « carrefour » (accueils, éphémérides, calendriers) sur les requêtes informationnelles.

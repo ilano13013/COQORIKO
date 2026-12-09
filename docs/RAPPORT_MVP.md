@@ -94,7 +94,7 @@ Voir [BENCHMARK.md](BENCHMARK.md).
 | Objectif P95 < 300 ms | — | **Atteint jusqu'à 50 000 documents** ; P99 au-delà ; non garanti à plus grande échelle |
 | Indexation | Synthétique | 55 documents/s (un cœur, SQLite) |
 | Volume | Synthétique | 29 Ko/document (250 mots) |
-| Volume | **Réel (1 088 pages)** | ≈ 142 Ko/page après compactage du graphe de liens (218 Ko avant, −35 %) ; ≈ 140 Go par million de pages (extrapolation) |
+| Volume | **Réel (1 088 pages)** | ≈ 129 Ko/page après compactage du graphe de liens et des listes inversées (218 Ko avant, −41 %) ; ≈ 130 Go par million de pages (extrapolation) |
 | Latence recherche P50 / P95 / P99 | **Réel, 30 requêtes** | 145–195 / 246–346 / ≈ 350 ms (machine de développement partagée, forte variabilité) |
 | Exploration réelle | Réel | ≈ 1 page/s par site (politesse 1 s), 645 Mo pour 1 469 requêtes |
 | Exploration des sites de test | Test | 25 URL en ≈ 1,5 s (délai de politesse de test 0,05 s) |
@@ -120,7 +120,7 @@ Voir [BENCHMARK.md](BENCHMARK.md).
 4. Index natif mono-nœud : P95 de 205 ms sur 50 000 documents synthétiques et 250 à 350 ms sur 1 088 longues pages réelles (machine partagée) : l'objectif de 300 ms est à la limite dès maintenant et sera dépassé à plus grande échelle sans moteur dédié.
 5. L'extraction du contenu principal est heuristique (pas de modèle de *boilerplate*).
 6. Pas de surveillance automatique des vulnérabilités des dépendances.
-7. Stockage : ≈ 142 Ko par page après compactage ; les listes inversées (68 Mo pour 1 088 pages) dominent désormais.
+7. Stockage : ≈ 129 Ko par page après compactage ; listes inversées (54 Mo) et graphe de liens (45 Mo) dominent. Pas encore de compression des listes (codage delta).
 
 ## 9. Risques
 | Risque | Niveau | Mitigation |

@@ -198,10 +198,11 @@ class Database:
 
 
 def _split_sql(sql: str) -> list[str]:
+    # Commentaires retirés AVANT le découpage : un « ; » dans un commentaire coupait une instruction.
+    sql = "\n".join(ln for ln in sql.splitlines() if not ln.strip().startswith("--"))
     out = []
     for stmt in sql.split(";"):
-        lines = [ln for ln in stmt.splitlines() if not ln.strip().startswith("--")]
-        s = "\n".join(lines).strip()
+        s = stmt.strip()
         if s:
             out.append(s)
     return out
