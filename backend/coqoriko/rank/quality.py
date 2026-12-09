@@ -12,8 +12,8 @@ from urllib.parse import urlsplit
 from ..text import analyze
 
 SPAM_PHRASES = re.compile(
-    r"(casino en ligne|viagra|cialis|crypto ?gratuit|gagnez de l.argent rapidement|make money fast|"
-    r"payday loan|replica watches|cliquez ici maintenant|100% gratuit garanti)", re.I)
+    r"\b(casino en ligne|viagra|cialis|crypto ?gratuit|gagnez de l.argent rapidement|make money fast|"
+    r"payday loan|replica watches|cliquez ici maintenant|100% gratuit garanti)\b", re.I)
 
 
 def assess(title: str, description: str, text: str, url: str, outlinks: int, headings: int, paragraphs: int,
@@ -41,17 +41,25 @@ def assess(title: str, description: str, text: str, url: str, outlinks: int, hea
 
     # --- Spam ------------------------------------------------------------
     spam = 0.0
-    if n >= 50:
-        top, top_count = Counter(toks).most_common(1)[0]
-        stuffing = top_count / n
+    host = urlsplit(url).hostname or ""
+    host_words = set(re.split(r"[.\-]", host.lower()))
+    # Bourrage : sur les mots (pas les nombres des tableaux) et hors nom du site, répété naturellement
+    lexical = [t for t in toks if not t.isdigit() and len(t) > 2 and t not in host_words]
+    if len(lexical) >= 150:
+        top, top_count = Counter(lexical).most_common(1)[0]
+        stuffing = top_count / len(lexical)
         signals["bourrage_mots_cles"] = round(stuffing, 3)
-        if stuffing > 0.08:
-            spam += min(0.6, (stuffing - 0.08) * 6)
-        distinct_ratio = len(set(toks)) / n
+        if stuffing > 0.12:
+            spam += min(0.6, (stuffing - 0.12) * 6)
+    # Diversité lexicale sur une fenêtre fixe (le rapport mots distincts / mots baisse
+    # mécaniquement avec la longueur du texte) et sans les nombres (tableaux statistiques).
+    sample = [t for t in toks if not t.isdigit()][:400]
+    if len(sample) >= 100:
+        distinct_ratio = len(set(sample)) / len(sample)
         signals["diversite_lexicale"] = round(distinct_ratio, 3)
         if distinct_ratio < 0.2:
             spam += 0.25
-    tt = analyze(title)
+    tt = [t for t in analyze(title) if not t.isdigit() and len(t) > 2]
     if tt:
         rep = Counter(tt).most_common(1)[0][1]
         if rep >= 3:
@@ -62,7 +70,6 @@ def assess(title: str, description: str, text: str, url: str, outlinks: int, hea
     if SPAM_PHRASES.search(title + " " + text[:20000]):
         spam += 0.4
         signals["expressions_spam"] = 1
-    host = urlsplit(url).hostname or ""
     if host.count("-") >= 3:
         spam += 0.1
     if n < 30:
@@ -70,3 +77,39 @@ def assess(title: str, description: str, text: str, url: str, outlinks: int, hea
     quality = max(0.0, min(1.0, quality - spam * 0.5))
     spam = max(0.0, min(1.0, spam))
     return round(quality, 4), round(spam, 4), signals
+
+
+def rescore_all(db) -> dict:
+    """Recalcule qualité et spam de tous les documents avec les règles actuelles.
+
+    À lancer après une modification de ``assess`` (``coqoriko rank --quality``). Le nombre de
+    paragraphes n'étant pas stocké, il est estimé par les lignes de texte d'au moins 80 caractères.
+    """
+    import json as _json
+
+    n = changed = 0
+    last = 0
+    while True:
+        rows = db.query("SELECT id, url, title, description, content, lang, headings, structured, outlinks_count, "
+                        "quality, spam_score FROM documents WHERE id > ? ORDER BY id LIMIT 500", (last,))
+        if not rows:
+            break
+        updates = []
+        for r in rows:
+            last = r["id"]
+            text = r["content"] or ""
+            try:
+                headings = len(_json.loads(r["headings"] or "[]"))
+            except ValueError:
+                headings = 0
+            paragraphs = sum(1 for line in text.split("\n") if len(line) >= 80)
+            has_structured = (r["structured"] or "[]") not in ("[]", "")
+            q, sp, _ = assess(r["title"] or "", r["description"] or "", text, r["url"], r["outlinks_count"] or 0,
+                              headings, paragraphs, has_structured, r["lang"])
+            n += 1
+            if abs(q - (r["quality"] or 0)) > 1e-4 or abs(sp - (r["spam_score"] or 0)) > 1e-4:
+                changed += 1
+                updates.append((q, sp, r["id"]))
+        if updates:
+            db.executemany("UPDATE documents SET quality = ?, spam_score = ? WHERE id = ?", updates)
+    return {"documents": n, "modifies": changed}

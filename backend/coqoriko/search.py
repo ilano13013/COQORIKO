@@ -29,7 +29,9 @@ META_COLS = ("id, url, canonical_url, domain, title, description, lang, country,
 TIME_RANGES = {"day": 1, "week": 7, "month": 31, "year": 366}
 FILETYPE_CT = {"html": "text/html", "htm": "text/html", "pdf": "application/pdf"}
 MAX_CANDIDATES_META = 2000
-STAGE2 = 150
+STAGE2 = 60
+SNIPPET_CHARS = 60_000  # zone du document où chercher l'extrait
+STAGE2_CHARS = 12_000  # début du texte analysé pour la phrase et la proximité (≈ 2 000 mots)
 
 
 @dataclass
@@ -165,11 +167,12 @@ class SearchService:
                 out[r["id"]] = r
         return out
 
-    def _contents(self, ids: list[int]) -> dict[int, str]:
+    def _contents(self, ids: list[int], max_chars: int | None = None) -> dict[int, str]:
         out: dict[int, str] = {}
+        col = f"substr(content, 1, {int(max_chars)}) AS content" if max_chars else "content"
         for i in range(0, len(ids), 200):
             chunk = ids[i:i + 200]
-            for r in self.db.query(f"SELECT id, content FROM documents WHERE id IN ({self.db.in_clause(chunk)})", chunk):
+            for r in self.db.query(f"SELECT id, {col} FROM documents WHERE id IN ({self.db.in_clause(chunk)})", chunk):
                 out[r["id"]] = r["content"] or ""
         return out
 
@@ -278,7 +281,7 @@ class SearchService:
         elif vertical == "videos":
             resp.results, resp.total = self._video_results(scored, start, per_page)
         else:
-            contents = self._contents([s.doc_id for s in page_items])
+            contents = self._contents([s.doc_id for s in page_items], SNIPPET_CHARS)
             for s in page_items:
                 d = s.doc
                 if d.get("nosnippet"):
@@ -412,7 +415,8 @@ class SearchService:
         top = items[:STAGE2]
         multi = len(required) >= 2 or plan.phrases
         if multi or plan.phrases:
-            contents = self._contents([s.doc_id for s in top])
+            # Un opérateur "phrase exacte" exige le texte complet ; sinon le début du document suffit.
+            contents = self._contents([s.doc_id for s in top], None if (plan.phrases or plan.excluded_phrases) else STAGE2_CHARS)
             query_phrase = " ".join(fold(x) for x in words(plan.text)) if len(plan.surface) >= 2 else ""
             keep: list[Scored] = []
             for s in top:
@@ -430,13 +434,13 @@ class SearchService:
                     if query_phrase in ftitle:
                         ph = 1.0
                     else:
-                        fbody = fbody if fbody is not None else " ".join(fold(x) for x in words(body[:50000]))
+                        fbody = fbody if fbody is not None else " ".join(fold(x) for x in words(body[:STAGE2_CHARS]))
                         if query_phrase in fbody:
                             ph = 0.6
                 if plan.phrases:
                     ph = max(ph, 0.8)
                 s.features["phrase"] = ph
-                s.features["proximity"] = _proximity(analyze(body, max_tokens=5000), required) if len(required) >= 2 else 0.0
+                s.features["proximity"] = _proximity(analyze(body[:STAGE2_CHARS], max_tokens=5000), required) if len(required) >= 2 else 0.0
                 s.score = self._combine(s.features, w, fresh_w)
                 keep.append(s)
             items = keep + ([] if plan.phrases else items[STAGE2:])

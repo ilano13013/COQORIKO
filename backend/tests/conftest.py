@@ -79,6 +79,9 @@ def make_settings(tmp: Path, sites: SiteServer | None = None):
     os.environ["COQORIKO_DATA_DIR"] = str(tmp)
     os.environ["COQORIKO_DB_URL"] = os.environ.get("COQORIKO_TEST_DB_URL", f"sqlite:///{tmp / 'test.db'}")
     os.environ["COQORIKO_ENV_FILE"] = str(tmp / "absent.env")
+    for k in ("COQORIKO_CRAWL_PROXY", "COQORIKO_CRAWL_CA_BUNDLE", "COQORIKO_CRAWL_ONLY_DOMAINS", "COQORIKO_ENV",
+              "COQORIKO_LLM_URL", "COQORIKO_INDEX_ENGINE"):
+        os.environ.pop(k, None)  # l'environnement du poste ne doit pas influencer les tests
     if sites:
         os.environ["COQORIKO_ALLOW_PRIVATE_HOSTS"] = f"{sites.host_a}:{sites.port_a},{sites.host_b}:{sites.port_b}"
     else:

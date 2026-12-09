@@ -213,3 +213,12 @@ def test_one_request_at_a_time_per_host(core, sites, monkeypatch):
     asyncio.run(crawler.run(max_pages=8, until_idle=True))
     assert peak["n"] == 1, peak
     assert _t.time() - t0 < 30
+
+
+def test_rescore_quality_keeps_spam_detection(crawled):
+    from coqoriko.rank.quality import rescore_all
+
+    res = rescore_all(crawled.db)
+    assert res["documents"] == crawled.db.scalar("SELECT COUNT(*) FROM documents")
+    spam = crawled.db.query_one("SELECT spam_score FROM documents WHERE url LIKE '%/spam/casino.html'")
+    assert spam and spam["spam_score"] >= 0.3

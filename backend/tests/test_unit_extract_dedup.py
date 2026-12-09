@@ -62,3 +62,13 @@ def test_quality_and_spam():
     assert good_s < 0.2 < bad_s
     assert good_q > bad_q
     assert sig["bourrage_mots_cles"] > 0.5
+
+
+def test_spam_phrases_need_word_boundaries():
+    """Régression trouvée sur le web réel : « cialis » détecté dans « commercialiser »."""
+    from coqoriko.rank.quality import SPAM_PHRASES
+
+    for ok in ("commercialiser", "spécialisé", "socialiste", "spécialistes du viagraphe"):
+        assert not SPAM_PHRASES.search(ok), ok
+    assert SPAM_PHRASES.search("acheter du cialis pas cher")
+    assert SPAM_PHRASES.search("Casino en ligne : bonus")

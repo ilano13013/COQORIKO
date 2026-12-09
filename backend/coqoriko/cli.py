@@ -58,8 +58,12 @@ def cmd_crawl(a):
 
 def cmd_rank(a):
     from .rank.authority import compute_authority
+    from .rank.quality import rescore_all
 
-    print(json.dumps(compute_authority(_core().db), ensure_ascii=False))
+    core = _core()
+    if a.quality:
+        print(json.dumps({"qualite": rescore_all(core.db)}, ensure_ascii=False))
+    print(json.dumps(compute_authority(core.db), ensure_ascii=False))
 
 
 def cmd_serve(a):
@@ -166,7 +170,9 @@ def main(argv=None):
     sp.add_argument("--only-domains", nargs="*", help="exploration ciblée : hôtes autorisés uniquement")
     sp.add_argument("--max-per-domain", type=int, help="plafond de pages par hôte")
     sp.set_defaults(f=cmd_crawl)
-    sub.add_parser("rank", help="recalculer l'autorité (graphe des liens)").set_defaults(f=cmd_rank)
+    sp = sub.add_parser("rank", help="recalculer l'autorité (graphe des liens)")
+    sp.add_argument("--quality", action="store_true", help="recalculer aussi qualité et spam de chaque document")
+    sp.set_defaults(f=cmd_rank)
     sp = sub.add_parser("serve", help="lancer l'API et l'interface")
     sp.add_argument("--host", default="127.0.0.1")
     sp.add_argument("--port", type=int, default=8080)
