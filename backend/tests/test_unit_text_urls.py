@@ -66,3 +66,11 @@ def test_rebuild_all_matches_fresh_index(crawled):
     assert crawled.db.scalar("SELECT COUNT(*) FROM postings") >= before
     crawled.search.clear_cache()
     assert crawled.search.search("ratatouille", record=False).results
+
+
+def test_merge_split_words_for_phrase_matching():
+    from coqoriko.search import _merge_split
+
+    toks = ["la", "plate", "forme", "ouverte", "du", "patrimoine"]
+    assert _merge_split(toks, {"plateforme"}) == ["la", "plateforme", "ouverte", "du", "patrimoine"]
+    assert _merge_split(toks, {"ouverture"}) == toks

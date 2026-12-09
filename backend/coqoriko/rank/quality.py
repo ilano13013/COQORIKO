@@ -17,7 +17,9 @@ SPAM_PHRASES = re.compile(
 
 
 def assess(title: str, description: str, text: str, url: str, outlinks: int, headings: int, paragraphs: int,
-           has_structured: bool, lang: str | None) -> tuple[float, float, dict]:
+           has_structured: bool, lang: str | None, external_outlinks: int | None = None) -> tuple[float, float, dict]:
+    """``outlinks`` : tous les liens de la page ; ``external_outlinks`` : ceux qui sortent du site
+    (inconnu : tous les liens sont comptés)."""
     toks = analyze(text, max_tokens=20000)
     n = len(toks)
     signals: dict[str, float] = {}
@@ -65,8 +67,15 @@ def assess(title: str, description: str, text: str, url: str, outlinks: int, hea
         if rep >= 3:
             spam += 0.25
             signals["titre_repetitif"] = rep
-    if link_density > 0.5 and n > 20:
-        spam += 0.25  # ferme de liens
+    # Ferme de liens : beaucoup de liens vers d'AUTRES sites au regard du texte. Les menus et pieds de page
+    # d'un site (souvent plus de 100 liens internes) ne comptent pas : sinon toute page courte d'un site
+    # institutionnel passait pour une ferme de liens (constaté sur l'index réel : 30 % des pages).
+    ext = outlinks if external_outlinks is None else external_outlinks
+    signals["densite_liens_externes"] = round(ext / max(n, 1), 3)
+    # Plancher de 30 liens externes : le pied de page d'un site public (réseaux sociaux, portails de l'État)
+    # en compte une quinzaine, ce qui suffisait à faire passer une page courte pour une ferme de liens.
+    if ext >= 30 and ext / max(n, 1) > 0.5 and n > 20:
+        spam += 0.25
     if SPAM_PHRASES.search(title + " " + text[:20000]):
         spam += 0.4
         signals["expressions_spam"] = 1
@@ -94,6 +103,10 @@ def rescore_all(db) -> dict:
                         "quality, spam_score FROM documents WHERE id > ? ORDER BY id LIMIT 500", (last,))
         if not rows:
             break
+        ids = [r["id"] for r in rows]
+        ext_counts = {x["src_doc_id"]: x["n"] for x in db.query(
+            f"SELECT src_doc_id, COUNT(*) AS n FROM links WHERE internal = 0 AND src_doc_id IN ({db.in_clause(ids)}) "
+            "GROUP BY src_doc_id", ids)}
         updates = []
         for r in rows:
             last = r["id"]
@@ -105,7 +118,7 @@ def rescore_all(db) -> dict:
             paragraphs = sum(1 for line in text.split("\n") if len(line) >= 80)
             has_structured = (r["structured"] or "[]") not in ("[]", "")
             q, sp, _ = assess(r["title"] or "", r["description"] or "", text, r["url"], r["outlinks_count"] or 0,
-                              headings, paragraphs, has_structured, r["lang"])
+                              headings, paragraphs, has_structured, r["lang"], ext_counts.get(r["id"], 0))
             n += 1
             if abs(q - (r["quality"] or 0)) > 1e-4 or abs(sp - (r["spam_score"] or 0)) > 1e-4:
                 changed += 1

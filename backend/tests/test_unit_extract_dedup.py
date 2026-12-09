@@ -87,3 +87,12 @@ def test_bem_modifier_does_not_drop_main_content():
     ex = extract(html, "https://exemple.fr/pop")
     assert "inventaires nationaux" in ex.text
     assert "Abonnez-vous" not in ex.text and "Accueil" not in ex.text
+
+
+def test_site_chrome_links_are_not_a_link_farm():
+    text = "Le poids économique de la culture atteint 54 milliards d'euros en 2024 selon le ministère. " * 3
+    # Page courte d'un site public : 116 liens dont 101 de menus internes et 15 externes (réseaux sociaux…)
+    _, spam_site, _ = assess("Poids économique", "", text, "https://www.culture.gouv.fr/p", 116, 3, 3, False, "fr", 15)
+    assert spam_site == 0.0
+    _, spam_farm, sig = assess("Liens", "", text, "https://ferme.example/p", 120, 0, 1, False, "fr", 120)
+    assert spam_farm >= 0.25 and sig["densite_liens_externes"] > 0.5

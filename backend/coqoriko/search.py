@@ -119,6 +119,20 @@ def make_snippet(content: str, description: str, qterms: set[str], max_len: int 
     return best, _highlight_segments(best, qterms)
 
 
+def _merge_split(tokens: list[str], targets: set[str]) -> list[str]:
+    """Soude deux mots consécutifs quand leur concaténation est un mot de la requête."""
+    out: list[str] = []
+    i = 0
+    while i < len(tokens):
+        if i + 1 < len(tokens) and tokens[i] + tokens[i + 1] in targets:
+            out.append(tokens[i] + tokens[i + 1])
+            i += 2
+        else:
+            out.append(tokens[i])
+            i += 1
+    return out
+
+
 def _proximity(tokens: list[str], terms: list[str]) -> float:
     pos = {t: [] for t in terms}
     for i, t in enumerate(tokens):
@@ -442,6 +456,9 @@ class SearchService:
             # Un opérateur "phrase exacte" exige le texte complet ; sinon le début du document suffit.
             contents = self._contents([s.doc_id for s in top], None if (plan.phrases or plan.excluded_phrases) else STAGE2_CHARS)
             query_phrase = " ".join(fold(x) for x in words(plan.text)) if len(plan.surface) >= 2 else ""
+            query_words = {x for x in query_phrase.split() if len(x) >= 5}
+            # « plateforme » → « pl ateforme », « pla teforme »… : formes en deux parties à rechercher
+            split_forms = [f"{x[:k]} {x[k:]}" for x in query_words for k in range(2, len(x) - 1)]
             keep: list[Scored] = []
             for s in top:
                 body = contents.get(s.doc_id, "")
@@ -454,20 +471,27 @@ class SearchService:
                         continue
                     if any(ph in fbody or ph in ftitle for ph in plan.excluded_phrases):
                         continue
-                ph = 0.0
-                if query_phrase:
-                    if query_phrase in ftitle:
-                        ph = 1.0
-                    elif query_phrase in fbody:
-                        ph = 0.6
+                terms = [stem(f) for f in folded[:6000] if len(f) <= 40 and f not in ALL_STOPWORDS][:5000]
+                variants = [(ftitle, fbody, terms)]
+                if split_forms and any(f in fbody or f in ftitle for f in split_forms):
+                    # Un mot de la requête peut figurer en deux parties (« plate-forme » pour « plateforme ») :
+                    # expression et proximité sont alors aussi évaluées sur le texte aux parties soudées.
+                    jf = _merge_split(folded, query_words)
+                    variants.append((" ".join(_merge_split(ftitle.split(), query_words)), " ".join(jf),
+                                     [stem(f) for f in jf[:6000] if len(f) <= 40 and f not in ALL_STOPWORDS][:5000]))
+                ph = prox = 0.0
+                for vt, vb, vterms in variants:
+                    if query_phrase:
+                        if query_phrase in vt:
+                            ph = max(ph, 1.0)
+                        elif query_phrase in vb:
+                            ph = max(ph, 0.6)
+                    if len(required) >= 2:
+                        prox = max(prox, _proximity(vterms, required))
                 if plan.phrases:
                     ph = max(ph, 0.8)
                 s.features["phrase"] = ph
-                if len(required) >= 2:
-                    terms = [stem(f) for f in folded[:6000] if len(f) <= 40 and f not in ALL_STOPWORDS][:5000]
-                    s.features["proximity"] = _proximity(terms, required)
-                else:
-                    s.features["proximity"] = 0.0
+                s.features["proximity"] = prox
                 s.score = self._combine(s.features, w, fresh_w)
                 keep.append(s)
             items = keep + ([] if plan.phrases else items[STAGE2:])

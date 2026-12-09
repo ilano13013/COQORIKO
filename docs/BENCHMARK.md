@@ -79,13 +79,24 @@ de noms exacts, moitié de formulations descriptives. **Jugements préliminaires
 |---|---|---|---|---|---|
 | Premier passage (code de la V1.0) | 0,917 | 0,901 | 0,967 | 151 ms | 276 ms* |
 | + mots composés soudés, réindexation | 0,930 | 0,908 | 1,000 | — | — |
-| + extraction corrigée (41 % des pages culture.gouv.fr étaient vides) | **0,948** | **0,932** | **1,000** | 128 ms | **262–288 ms** |
+| + extraction corrigée (41 % des pages culture.gouv.fr étaient vides) | 0,948 | 0,932 | 1,000 | 128 ms | 262–288 ms |
+| + règle « ferme de liens » sur les seuls liens externes, expression exacte tolérant les composés | **0,988** | **0,983** | **1,000** | 145–195 ms | **246–346 ms** |
 
 \* Le P99 du premier passage (3,97 s) révélait la reconstruction synchrone des ressources
 linguistiques pendant une requête ; corrigé (reconstruction en arrière-plan).
 
-Échecs restants : « la croisette cannes » (rang 2, l'article Cannes passe devant),
-« plateforme ouverte du patrimoine » (rang 4), « poids économique de la culture 2024 » (rang 5).
+Dernière étape : la règle « ferme de liens » comptait les menus et pieds de page du site ; elle
+classait 326 pages sur 1 088 (30 %) comme suspectes, dont la publication visée par « poids économique
+de la culture 2024 ». Elle ne compte plus que les liens externes, avec un plancher de 30 : 10 pages
+restent signalées. L'expression exacte et la proximité tolèrent désormais un mot de la requête écrit
+en deux parties (« plate-forme » pour « plateforme »). Latence : mêmes valeurs à la variabilité près
+(mesures entrelacées avec et sans la variante : P50 médian 160 contre 164 ms).
+
+Échec restant : « la croisette cannes » (rang 2, l'article Cannes passe devant ; requête ambiguë).
+
+**Limite de méthode** : ces corrections ont été diagnostiquées sur ces mêmes 30 requêtes. Elles
+corrigent des règles générales (aucun poids n'a été ajusté), mais le gain mesuré est probablement
+optimiste : un jeu de contrôle indépendant, constitué sans regarder les résultats, reste à établir.
 
 ### Volume
 Base SQLite avant la migration 0002 : 237 Mo pour 1 088 pages (27 Mo de texte), soit ≈ 218 Ko par
@@ -94,7 +105,7 @@ fois) et 93 Mo pour les listes inversées (967 074 postings).
 
 Après la migration 0002 (destination des liens indexée par une empreinte 64 bits, tables
 `WITHOUT ROWID` en SQLite) : **154 Mo, soit ≈ 142 Ko par page (−35 %)**. Graphe de liens : 45 Mo
-(table 39 Mo + index 6 Mo) ; listes inversées : 68 Mo. Pertinence identique (NDCG@10 0,948,
+(table 39 Mo + index 6 Mo) ; listes inversées : 68 Mo. Pertinence identique à ce stade (NDCG@10 0,948,
 MRR 0,932) ; latence inchangée aux fluctuations de mesure près (P95 257–311 ms après contre
 263–298 ms avant, trois passes chacune, même machine). Projection grossière : ≈ 140 Go par
 million de pages, à confirmer à plus grande échelle.

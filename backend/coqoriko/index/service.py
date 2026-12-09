@@ -112,8 +112,10 @@ class Indexer:
                     self.remove_doc(existing["id"])
                 return IndexOutcome("near-duplicate", duplicate_of=near["url"])
 
+        src_reg = domain_of(url)
+        external = sum(1 for l in ex.links if domain_of(l.url) != src_reg)
         quality, spam, _signals = assess(ex.title, ex.description, text, url, len(ex.links), len(ex.headings),
-                                         ex.paragraphs, bool(ex.structured), ex.lang)
+                                         ex.paragraphs, bool(ex.structured), ex.lang, external)
         anchor = self._anchors_for(url)
         utext = url_text(url)
         tokens = tokenize_fields(ex.title, ex.description, text, utext, anchor)

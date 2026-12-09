@@ -8,7 +8,7 @@ La chaîne complète **URL découverte → exploration → extraction → nettoy
 indexation → recherche → classement → affichage** fonctionne. Elle est couverte par des tests
 automatisés sur SQLite et sur PostgreSQL, et elle a produit un **premier index réel de 1 088 pages**
 publiques françaises (fr.wikipedia.org, insee.fr, culture.gouv.fr), seuls sites que l'environnement
-de développement autorisait. Ce premier contact avec le web réel a révélé **neuf défauts** invisibles
+de développement autorisait. Ce premier contact avec le web réel a révélé **onze défauts** invisibles
 sur le corpus de test ; tous sont corrigés et couverts par un test (§ 5 bis).
 
 ## 2. Fonctionnalités opérationnelles (testées)
@@ -45,8 +45,8 @@ sur le corpus de test ; tous sont corrigés et couverts par un test (§ 5 bis).
 
 | Suite | Résultat |
 |---|---|
-| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy, migrations) | **80/80 réussis** |
-| Même suite sur **PostgreSQL 16** | **80/80 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
+| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy, migrations) | **82/82 réussis** |
+| Même suite sur **PostgreSQL 16** | **82/82 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
 | Test navigateur Playwright (`frontend/tests/e2e.mjs`) | **10/10 étapes** dont « aucune requête vers un hôte tiers » |
 | Sauvegarde `pg_dump` → restauration dans une base vierge | 23 documents restaurés sur 23 |
 | Typage `vue-tsc` + build Vite | OK (JS principal 44 Ko gzip) |
@@ -81,6 +81,8 @@ arrêté, page devenue 404 retirée au recrawl, reprise après interruption, mé
 | 7 | Ressources linguistiques reconstruites pendant une requête | Pic de 4 s toutes les 5 minutes | Reconstruction en arrière-plan, construite au démarrage |
 | 8 | Étape 2 et extraits sur des articles de 50 000 caractères | 0,8 à 1,3 s par requête sur 425 pages | Analyse bornée, un seul passage, préfiltre ; P95 ≈ 280 ms |
 | 9 | Mots interrogatifs obligatoires, appels de note, dates de création | « Quel est le taux de chômage » sans réponse ; « [1],[Note 1] » dans les extraits ; article daté de 2005 | Mots vides, nettoyage, date de modification |
+| 10 | Règle « ferme de liens » comptant les menus du site | 30 % des pages signalées comme suspectes, dont des publications officielles | Liens externes seulement, plancher de 30 ; 10 pages restent signalées |
+| 11 | Expression exacte et composés | « plateforme ouverte du patrimoine » ne reconnaissait pas « plate-forme ouverte du patrimoine » | Mots en deux parties soudés pour l'expression et la proximité |
 
 ## 6. Performances mesurées
 Voir [BENCHMARK.md](BENCHMARK.md).
@@ -93,7 +95,7 @@ Voir [BENCHMARK.md](BENCHMARK.md).
 | Indexation | Synthétique | 55 documents/s (un cœur, SQLite) |
 | Volume | Synthétique | 29 Ko/document (250 mots) |
 | Volume | **Réel (1 088 pages)** | ≈ 142 Ko/page après compactage du graphe de liens (218 Ko avant, −35 %) ; ≈ 140 Go par million de pages (extrapolation) |
-| Latence recherche P50 / P95 / P99 | **Réel, 30 requêtes** | 128 / 262–288 / 290 ms |
+| Latence recherche P50 / P95 / P99 | **Réel, 30 requêtes** | 145–195 / 246–346 / ≈ 350 ms (machine de développement partagée, forte variabilité) |
 | Exploration réelle | Réel | ≈ 1 page/s par site (politesse 1 s), 645 Mo pour 1 469 requêtes |
 | Exploration des sites de test | Test | 25 URL en ≈ 1,5 s (délai de politesse de test 0,05 s) |
 | Interface | — | JS principal 44 Ko gzip, aucune ressource tierce |
@@ -101,9 +103,11 @@ Voir [BENCHMARK.md](BENCHMARK.md).
 ## 7. Qualité de recherche
 - Corpus de test (20 requêtes) : NDCG@10 = 0,99 ; MRR = 1,0 ; rappel@10 = 0,95 — garde anti-régression,
   sans valeur sur le web réel.
-- **Index réel, 30 requêtes à élément connu** : NDCG@10 = **0,948** ; MRR = **0,932** ; rappel@10 = **1,0**
+- **Index réel, 30 requêtes à élément connu** : NDCG@10 = **0,988** ; MRR = **0,983** ; rappel@10 = **1,0**
   (0,917 / 0,901 / 0,967 avant les corrections du § 5 bis). Jugements préliminaires rédigés par l'équipe
   de développement : ils mesurent la capacité à retrouver une page précise, pas la pertinence générale.
+  Les corrections ont été diagnostiquées sur ces mêmes requêtes : gain probablement optimiste tant
+  qu'un jeu de contrôle indépendant n'a pas été mesuré.
 - Constat qualitatif : les pages « carrefour » (accueil de Wikipédia, éphémérides, calendriers de
   l'INSEE) remontent encore trop souvent en positions 2 à 5.
 - Une mesure significative exige un index de taille réelle et un jeu de jugements indépendant d'au moins 200 requêtes.
@@ -112,7 +116,7 @@ Voir [BENCHMARK.md](BENCHMARK.md).
 1. Index réel minuscule (1 088 pages, 3 sites) : la valeur pour un utilisateur reste nulle tant qu'un serveur avec accès Internet n'explore pas largement le web francophone.
 2. Classement purement lexical : les reformulations et requêtes conversationnelles seront moins bien servies que par un moteur à vecteurs.
 3. Racinisation et détection de langue rudimentaires.
-4. Index natif mono-nœud : P95 de 205 ms sur 50 000 documents synthétiques et ≈ 280 ms sur 1 088 longues pages réelles ; l'objectif de 300 ms sera dépassé à plus grande échelle sans moteur dédié.
+4. Index natif mono-nœud : P95 de 205 ms sur 50 000 documents synthétiques et 250 à 350 ms sur 1 088 longues pages réelles (machine partagée) : l'objectif de 300 ms est à la limite dès maintenant et sera dépassé à plus grande échelle sans moteur dédié.
 5. L'extraction du contenu principal est heuristique (pas de modèle de *boilerplate*).
 6. Pas de surveillance automatique des vulnérabilités des dépendances.
 7. Stockage : ≈ 142 Ko par page après compactage ; les listes inversées (68 Mo pour 1 088 pages) dominent désormais.

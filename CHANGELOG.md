@@ -18,6 +18,8 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
   (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
 
 ### Corrigé (révélé par le web réel, voir RAPPORT_MVP § 5 bis)
+- Règle « ferme de liens » : seuls les liens externes comptent (30 % des pages réelles étaient signalées à tort).
+- Expression exacte et proximité tolèrent un mot écrit en deux parties (« plate-forme » / « plateforme »).
 - Plafond de pages par domaine dépassé par un grand sitemap.
 - Plusieurs requêtes simultanées vers un même hôte (politesse).
 - Faux positifs de spam massifs (« cialis » dans « commercialiser », nombres, nom du site, longueur).

@@ -81,7 +81,7 @@ confirmées par un test réel.
 | **≈ 1 000 €** | 8 à 10 serveurs, réplication, GPU pour l'IA générative | 50–100 M pages | Moteur généraliste francophone de première génération |
 
 Mesures disponibles : 50 000 documents synthétiques (latence) et 1 088 pages réelles (≈ 142 Ko par page
-indexée, P95 ≈ 280 ms). Les lignes suivantes sont des extrapolations à confirmer.
+indexée, P95 ≈ 250–350 ms selon la charge de la machine). Les lignes suivantes sont des extrapolations à confirmer.
 
 Pour mémoire, un moteur généraliste mondial indexe des centaines de milliards de pages ; COQORIKO
 doit d'abord viser l'excellence sur le web francophone utile.
