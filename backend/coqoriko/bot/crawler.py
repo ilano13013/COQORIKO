@@ -85,6 +85,8 @@ class Crawler:
             d = domain_of(u)
             if d in self.excluded:
                 continue
+            if self.s.crawl_only_domains and d not in self.s.crawl_only_domains:
+                continue
             if kind == "page" and (has_skipped_extension(u) or trap_reason(u)):
                 continue
             try:
@@ -95,6 +97,7 @@ class Crawler:
                 continue
             if self.domain_pages.get(d, 0) >= self.s.crawl_max_pages_per_domain:
                 continue
+            self.domain_pages[d] = self.domain_pages.get(d, 0) + 1  # compté immédiatement : plafond tenu même par lot
             rows.append((u, d, kind, max(0.0, min(1.0, prio)), depth, now, source))
         if not rows:
             return 0
@@ -105,8 +108,6 @@ class Crawler:
             [(u, d, k, p, dp, t, s) for (u, d, k, p, dp, t, s) in rows],
         )
         added = int(self.db.scalar("SELECT COUNT(*) AS n FROM frontier", default=0)) - int(before)
-        for r in rows:
-            self.domain_pages[r[1]] = self.domain_pages.get(r[1], 0) + 1
         for d in {r[1] for r in rows}:
             self.db.execute("INSERT INTO domains(domain, created_at) VALUES (?, ?) ON CONFLICT(domain) DO NOTHING", (d, now))
         self.stats.discovered += max(added, 0)

@@ -71,3 +71,13 @@ def test_password_hashing():
 
     with pytest.raises(ValueError):
         auth.hash_password("court")
+
+
+def test_word_families():
+    from coqoriko.query.language import build_families, family_key
+
+    assert family_key("compostage") == family_key("composter") == family_key("compost")
+    assert family_key("mont") != family_key("montage")  # racine trop courte : pas de rapprochement
+    fam = build_families([("compost", 3), ("compostage", 5), ("composteur", 1), ("voiture", 9)])
+    assert fam[family_key("compost")][0] == "compostage"  # trié par fréquence
+    assert family_key("voiture") not in fam  # famille d'un seul terme ignorée

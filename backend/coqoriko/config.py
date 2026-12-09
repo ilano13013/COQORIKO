@@ -83,6 +83,12 @@ class Settings:
     crawl_bandwidth_bps: int = 2 * 1024 * 1024  # octets/s, global
     crawl_recrawl_days: float = 7.0
     allowed_ports: tuple[int, ...] = (80, 443)
+    # Proxy de sortie HTTPS facultatif (CONNECT). La résolution DNS des sites est alors faite
+    # par le proxy : celui-ci doit lui-même refuser les destinations privées (voir docs/CRAWLER.md).
+    crawl_proxy: str = ""
+    crawl_ca_bundle: str = ""
+    # Exploration ciblée : si non vide, seules ces hôtes sont mis en file (corpus thématique)
+    crawl_only_domains: tuple[str, ...] = ()  # autorité de certification supplémentaire (proxy TLS d'entreprise)
     # Hôtes privés explicitement autorisés (tests/dev UNIQUEMENT, refusé en prod)
     allow_private_hosts: tuple[str, ...] = ()
     # Sécurité / administration
@@ -133,6 +139,11 @@ def load_settings() -> Settings:
     s.crawl_max_pages_per_domain = _int("CRAWL_MAX_PAGES_PER_DOMAIN", s.crawl_max_pages_per_domain)
     s.crawl_bandwidth_bps = _int("CRAWL_BANDWIDTH_BPS", s.crawl_bandwidth_bps)
     s.crawl_recrawl_days = _float("CRAWL_RECRAWL_DAYS", s.crawl_recrawl_days)
+    s.crawl_proxy = _env("CRAWL_PROXY", "") or ""
+    s.crawl_ca_bundle = _env("CRAWL_CA_BUNDLE", "") or ""
+    od = _env("CRAWL_ONLY_DOMAINS")
+    if od:
+        s.crawl_only_domains = tuple(x.strip().lower() for x in od.split(",") if x.strip())
     ports = _env("ALLOWED_PORTS")
     if ports:
         s.allowed_ports = tuple(int(p) for p in ports.split(",") if p.strip())

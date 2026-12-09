@@ -3,8 +3,10 @@ requêtes conditionnelles (ETag / Last-Modified)."""
 from __future__ import annotations
 
 import asyncio
+import ssl
 import time
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -75,11 +77,27 @@ class Fetcher:
         self.bandwidth = Bandwidth(settings.crawl_bandwidth_bps)
         self.robots_check = robots_check  # coroutine(url) -> bool, revalide chaque redirection
         self._session: aiohttp.ClientSession | None = None
+        self.proxy = settings.crawl_proxy or None
+        self._ssl: ssl.SSLContext | bool = True
+        if settings.crawl_ca_bundle:
+            ctx = ssl.create_default_context()
+            ctx.load_verify_locations(settings.crawl_ca_bundle)
+            self._ssl = ctx
+        # Le résolveur gardé ne voit que l'hôte du proxy : on autorise explicitement celui-ci,
+        # et lui seul ; les URL explorées restent soumises à check_url (IP littérales, noms internes).
+        resolver_policy = self.policy
+        if self.proxy:
+            pp = urlsplit(self.proxy)
+            if pp.scheme != "http" or not pp.hostname:
+                raise ValueError("COQORIKO_CRAWL_PROXY doit être de la forme http://hôte:port")
+            resolver_policy = NetPolicy(settings.allowed_ports,
+                                        (*settings.allow_private_hosts, f"{pp.hostname}:{pp.port or 80}"))
+        self._resolver_policy = resolver_policy
 
     async def session(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
             connector = aiohttp.TCPConnector(
-                resolver=GuardedResolver(self.policy), limit=max(self.s.crawl_concurrency * 2, 10),
+                resolver=GuardedResolver(self._resolver_policy), limit=max(self.s.crawl_concurrency * 2, 10),
                 limit_per_host=4, ttl_dns_cache=300,
             )
             self._session = aiohttp.ClientSession(
@@ -90,7 +108,7 @@ class Fetcher:
                     "Accept": "text/html,application/xhtml+xml;q=0.9,application/xml;q=0.8,*/*;q=0.5",
                     "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.7,*;q=0.5",
                 },
-                trust_env=False,  # jamais de proxy implicite : la politique réseau doit s'appliquer
+                trust_env=False,  # jamais de proxy implicite : seul COQORIKO_CRAWL_PROXY est utilisé
                 cookie_jar=aiohttp.DummyCookieJar(),
             )
         return self._session
@@ -120,7 +138,8 @@ class Fetcher:
                 if conditional.get("last_modified"):
                     headers["If-Modified-Since"] = conditional["last_modified"]
             try:
-                async with sess.get(current, allow_redirects=False, headers=headers) as resp:
+                async with sess.get(current, allow_redirects=False, headers=headers,
+                                    proxy=self.proxy, ssl=self._ssl) as resp:
                     hdrs = {k.lower(): v for k, v in resp.headers.items()}
                     if resp.status in (301, 302, 303, 307, 308):
                         loc = hdrs.get("location")

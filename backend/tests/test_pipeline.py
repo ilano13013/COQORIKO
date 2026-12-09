@@ -177,3 +177,9 @@ def test_authority_from_links(crawled):
     a = _doc(crawled, "/informatique/reparer-wifi-windows-11.html")["authority"]
     b = _doc(crawled, "/compostage-guide.html")["authority"]
     assert a > b
+
+
+def test_word_family_recall(crawled):
+    """« compost » doit retrouver le guide du compostage (variante morphologique de l'index)."""
+    r = crawled.search.search("compost", record=False)
+    assert any("/compostage-guide.html" in x["url"] for x in r.results[:3]), [x["url"] for x in r.results]

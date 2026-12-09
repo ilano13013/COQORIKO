@@ -164,6 +164,35 @@ class Suggester:
         return out
 
 
+# Suffixes dérivationnels et flexionnels français (formes sans accents), du plus long au plus court.
+_FAMILY_SUFFIXES = (
+    "issements", "issement", "ements", "ement", "ations", "ation", "atrices", "atrice", "ateurs", "ateur",
+    "euses", "euse", "eurs", "eur", "istes", "iste", "ismes", "isme", "iques", "ique", "ables", "able",
+    "ibles", "ible", "ages", "age", "ees", "ee", "er", "ir", "es", "e",
+)
+_FAMILY_MIN_ROOT = 5
+
+
+def family_key(term: str) -> str:
+    """Clé de famille morphologique : « compost », « compostage », « composter » → « compost ».
+
+    Volontairement prudente (racine d'au moins 5 lettres) ; elle ne sert qu'à **ajouter** des
+    variantes, pondérées comme des synonymes, jamais à remplacer le terme de la requête.
+    """
+    for suf in _FAMILY_SUFFIXES:
+        if term.endswith(suf) and len(term) - len(suf) >= _FAMILY_MIN_ROOT:
+            return term[: -len(suf)]
+    return term
+
+
+def build_families(vocab: list[tuple[str, int]], min_df: int = 1) -> dict[str, list[str]]:
+    groups: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for term, df in vocab:
+        if df >= min_df and term.isalpha() and len(term) >= _FAMILY_MIN_ROOT:
+            groups[family_key(term)].append((df, term))
+    return {k: [t for _, t in sorted(v, reverse=True)] for k, v in groups.items() if len(v) > 1}
+
+
 class LanguageResources:
     """Ressources linguistiques reconstruites périodiquement à partir de l'index."""
 
@@ -176,12 +205,15 @@ class LanguageResources:
         self.spell: SpellChecker | None = None
         self.suggester: Suggester | None = None
         self.synonyms = load_synonyms()
+        self.families: dict[str, list[str]] = {}
 
     def refresh(self, force: bool = False) -> None:
         with self._lock:
             if not force and self.spell is not None and time.time() - self._ts < self.refresh_s:
                 return
-            self.spell = SpellChecker(self.engine.vocabulary())
+            vocab = self.engine.vocabulary()
+            self.spell = SpellChecker(vocab)
+            self.families = build_families(vocab)
             self.suggester = Suggester.from_db(self.db)
             self._ts = time.time()
 
@@ -199,7 +231,8 @@ class LanguageResources:
                 out_words.append(w)
                 continue
             t = normalize_term(w)
-            if self.spell.known(t) or any(self.spell.known(x) for x in self.synonyms.get(t, [])):
+            if (self.spell.known(t) or any(self.spell.known(x) for x in self.synonyms.get(t, []))
+                    or (len(t) >= _FAMILY_MIN_ROOT and family_key(t) in self.families)):
                 out_words.append(w)
                 out_terms.append(t)
                 continue
@@ -213,13 +246,17 @@ class LanguageResources:
                 out_terms.append(t)
         return (" ".join(out_words), out_terms) if changed else (None, [])
 
-    def expand(self, terms: list[str]) -> dict[str, str]:
-        """Synonymes : renvoie {synonyme: terme_d_origine}."""
+    def expand(self, terms: list[str], variants: int = 3) -> dict[str, str]:
+        """Synonymes et variantes morphologiques présentes dans l'index : {terme_ajouté: terme_d_origine}."""
         out = {}
         for t in terms:
             for s in self.synonyms.get(t, [])[:4]:
                 if s not in terms:
                     out[s] = t
+            if variants and len(t) >= _FAMILY_MIN_ROOT:
+                fam = self.families.get(family_key(t), [])
+                for v in [x for x in fam if x != t and x not in terms][:variants]:
+                    out.setdefault(v, t)
         return out
 
     def suggest(self, prefix: str, limit: int = 8) -> list[str]:

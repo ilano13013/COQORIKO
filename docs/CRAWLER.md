@@ -39,6 +39,16 @@ Console → onglet *Robot* : démarrer, mettre en pause, reprendre, arrêter ; c
 bande passante ; graines ; domaines (bloquer, purger, prioriser) ; file d'attente ; journal.
 En ligne de commande : `coqoriko crawl --seeds … [--max-pages N] [--duration S] [--forever]`.
 
+## Exploration ciblée et proxy de sortie
+- `--only-domains hôte1 hôte2 …` (ou `COQORIKO_CRAWL_ONLY_DOMAINS`) : seules ces hôtes entrent en file —
+  utile pour un corpus thématique ou un réseau à liste blanche.
+- `--max-per-domain N` (ou `COQORIKO_CRAWL_MAX_PAGES_PER_DOMAIN`) : plafond de pages par hôte, tenu
+  même lorsqu'un seul sitemap annonce des dizaines de milliers d'URL.
+- `COQORIKO_CRAWL_PROXY=http://hôte:port` (+ `COQORIKO_CRAWL_CA_BUNDLE` pour un proxy qui
+  réinspecte le TLS) : toutes les requêtes passent par ce proxy. La résolution DNS des sites est
+  alors faite par le proxy, qui **doit** lui-même refuser les destinations privées ; COQORIKO
+  continue de refuser les IP littérales non publiques et les noms internes.
+
 ## Statuts de la file (`frontier`)
 `pending`, `inflight`, `done`, `error`, `gone` (404/410/noindex), `robots`, `blocked`,
 `canonicalized`, `redirect`, `duplicate`, `skipped`, `excluded`. Après une interruption, les URL

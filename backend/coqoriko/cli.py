@@ -40,6 +40,10 @@ def cmd_crawl(a):
     from .rank.authority import compute_authority
 
     core = _core()
+    if a.only_domains:
+        core.settings.crawl_only_domains = tuple(d.lower() for d in a.only_domains)
+    if a.max_per_domain:
+        core.settings.crawl_max_pages_per_domain = a.max_per_domain
     if a.seeds:
         core.make_crawler().add_seeds(a.seeds, 1.0)
     set_crawler_state(core.db, "running")
@@ -159,6 +163,8 @@ def main(argv=None):
     sp.add_argument("--concurrency", type=int)
     sp.add_argument("--forever", action="store_true", help="ne pas s'arrêter lorsque la file est vide")
     sp.add_argument("--no-rank", action="store_true")
+    sp.add_argument("--only-domains", nargs="*", help="exploration ciblée : hôtes autorisés uniquement")
+    sp.add_argument("--max-per-domain", type=int, help="plafond de pages par hôte")
     sp.set_defaults(f=cmd_crawl)
     sub.add_parser("rank", help="recalculer l'autorité (graphe des liens)").set_defaults(f=cmd_rank)
     sp = sub.add_parser("serve", help="lancer l'API et l'interface")
