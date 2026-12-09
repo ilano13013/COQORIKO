@@ -88,10 +88,16 @@ linguistiques pendant une requête ; corrigé (reconstruction en arrière-plan).
 « plateforme ouverte du patrimoine » (rang 4), « poids économique de la culture 2024 » (rang 5).
 
 ### Volume
-Base SQLite : 237 Mo pour 1 088 pages (27 Mo de texte), soit ≈ 218 Ko par page, dont 102 Mo pour
-le graphe de liens et ses index (84 433 liens ; URL longues stockées trois fois) et 93 Mo pour les
-listes inversées (967 074 postings). Projection : ≈ 200 Go par million de pages **avant**
-l'optimisation du stockage des liens prévue (ROADMAP).
+Base SQLite avant la migration 0002 : 237 Mo pour 1 088 pages (27 Mo de texte), soit ≈ 218 Ko par
+page, dont 102 Mo pour le graphe de liens et ses index (84 433 liens ; URL longues stockées trois
+fois) et 93 Mo pour les listes inversées (967 074 postings).
+
+Après la migration 0002 (destination des liens indexée par une empreinte 64 bits, tables
+`WITHOUT ROWID` en SQLite) : **154 Mo, soit ≈ 142 Ko par page (−35 %)**. Graphe de liens : 45 Mo
+(table 39 Mo + index 6 Mo) ; listes inversées : 68 Mo. Pertinence identique (NDCG@10 0,948,
+MRR 0,932) ; latence inchangée aux fluctuations de mesure près (P95 257–311 ms après contre
+263–298 ms avant, trois passes chacune, même machine). Projection grossière : ≈ 140 Go par
+million de pages, à confirmer à plus grande échelle.
 
 ## Reproduire
 ```bash

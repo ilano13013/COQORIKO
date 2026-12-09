@@ -80,7 +80,7 @@ confirmées par un test réel.
 | **≈ 500 €** | 3 à 5 serveurs : base, index, robots, IA (GPU d'entrée de gamme) | 10–30 M pages | Moteur national spécialisé |
 | **≈ 1 000 €** | 8 à 10 serveurs, réplication, GPU pour l'IA générative | 50–100 M pages | Moteur généraliste francophone de première génération |
 
-Mesures disponibles : 50 000 documents synthétiques (latence) et 1 088 pages réelles (≈ 218 Ko par page
+Mesures disponibles : 50 000 documents synthétiques (latence) et 1 088 pages réelles (≈ 142 Ko par page
 indexée, P95 ≈ 280 ms). Les lignes suivantes sont des extrapolations à confirmer.
 
 Pour mémoire, un moteur généraliste mondial indexe des centaines de milliards de pages ; COQORIKO

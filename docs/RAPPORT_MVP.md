@@ -45,8 +45,8 @@ sur le corpus de test ; tous sont corrigés et couverts par un test (§ 5 bis).
 
 | Suite | Résultat |
 |---|---|
-| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy) | **78/78 réussis** |
-| Même suite sur **PostgreSQL 16** | **78/78 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
+| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy, migrations) | **80/80 réussis** |
+| Même suite sur **PostgreSQL 16** | **80/80 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
 | Test navigateur Playwright (`frontend/tests/e2e.mjs`) | **10/10 étapes** dont « aucune requête vers un hôte tiers » |
 | Sauvegarde `pg_dump` → restauration dans une base vierge | 23 documents restaurés sur 23 |
 | Typage `vue-tsc` + build Vite | OK (JS principal 44 Ko gzip) |
@@ -92,7 +92,7 @@ Voir [BENCHMARK.md](BENCHMARK.md).
 | Objectif P95 < 300 ms | — | **Atteint jusqu'à 50 000 documents** ; P99 au-delà ; non garanti à plus grande échelle |
 | Indexation | Synthétique | 55 documents/s (un cœur, SQLite) |
 | Volume | Synthétique | 29 Ko/document (250 mots) |
-| Volume | **Réel (1 088 pages)** | ≈ 218 Ko/page, dont 43 % pour le graphe de liens ; ≈ 200 Go par million de pages avant optimisation |
+| Volume | **Réel (1 088 pages)** | ≈ 142 Ko/page après compactage du graphe de liens (218 Ko avant, −35 %) ; ≈ 140 Go par million de pages (extrapolation) |
 | Latence recherche P50 / P95 / P99 | **Réel, 30 requêtes** | 128 / 262–288 / 290 ms |
 | Exploration réelle | Réel | ≈ 1 page/s par site (politesse 1 s), 645 Mo pour 1 469 requêtes |
 | Exploration des sites de test | Test | 25 URL en ≈ 1,5 s (délai de politesse de test 0,05 s) |
@@ -113,9 +113,9 @@ Voir [BENCHMARK.md](BENCHMARK.md).
 2. Classement purement lexical : les reformulations et requêtes conversationnelles seront moins bien servies que par un moteur à vecteurs.
 3. Racinisation et détection de langue rudimentaires.
 4. Index natif mono-nœud : P95 de 205 ms sur 50 000 documents synthétiques et ≈ 280 ms sur 1 088 longues pages réelles ; l'objectif de 300 ms sera dépassé à plus grande échelle sans moteur dédié.
-7. Stockage : ≈ 218 Ko par page, surtout à cause des URL de liens stockées trois fois.
 5. L'extraction du contenu principal est heuristique (pas de modèle de *boilerplate*).
 6. Pas de surveillance automatique des vulnérabilités des dépendances.
+7. Stockage : ≈ 142 Ko par page après compactage ; les listes inversées (68 Mo pour 1 088 pages) dominent désormais.
 
 ## 9. Risques
 | Risque | Niveau | Mitigation |

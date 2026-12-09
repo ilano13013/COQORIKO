@@ -14,6 +14,9 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
 - Cache de résultats en mémoire (60 s), vidé à chaque action de la console.
 - Jeu de 30 requêtes à élément connu sur l'index réel (`bench/qrels_reel_preliminaire.json`).
 
+- Migration 0002 : graphe de liens indexé par empreinte 64 bits de l'URL et tables `WITHOUT ROWID`
+  (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
+
 ### Corrigé (révélé par le web réel, voir RAPPORT_MVP § 5 bis)
 - Plafond de pages par domaine dépassé par un grand sitemap.
 - Plusieurs requêtes simultanées vers un même hôte (politesse).

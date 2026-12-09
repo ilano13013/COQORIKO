@@ -5,6 +5,7 @@ Le SQL de l'application est écrit dans un sous-ensemble commun aux deux moteurs
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import sqlite3
 import threading
@@ -23,14 +24,26 @@ _DIALECT_SUBST = {
         "blob": "BLOB",
         "float": "REAL",
         "bigint": "INTEGER",
+        "without_rowid": "WITHOUT ROWID",
+        "create_urlhash_fn": "",  # fonction Python enregistrée sur la connexion (voir url_hash)
     },
     "postgres": {
         "pk": "BIGSERIAL PRIMARY KEY",
         "blob": "BYTEA",
         "float": "DOUBLE PRECISION",
         "bigint": "BIGINT",
+        "without_rowid": "",
+        "create_urlhash_fn": "CREATE OR REPLACE FUNCTION coq_urlhash(u text) RETURNS bigint LANGUAGE sql IMMUTABLE "
+                             "AS $f$ SELECT ('x' || substr(md5(u), 1, 16))::bit(64)::bigint $f$;",
     },
 }
+
+
+def url_hash(url: str) -> int:
+    """Empreinte signée 64 bits d'une URL, identique en SQLite et en PostgreSQL (16 premiers
+    caractères hexadécimaux du MD5 — usage non cryptographique : clé de recherche)."""
+    v = int(hashlib.md5(url.encode("utf-8")).hexdigest()[:16], 16)
+    return v - (1 << 64) if v >= (1 << 63) else v
 
 
 class Database:
@@ -51,6 +64,7 @@ class Database:
             self.conn.execute("PRAGMA foreign_keys=ON")
             self.conn.execute("PRAGMA busy_timeout=30000")
             self.conn.execute("PRAGMA cache_size=-65536")
+            self.conn.create_function("coq_urlhash", 1, url_hash, deterministic=True)
         elif url.startswith(("postgresql://", "postgres://")):
             import psycopg  # import paresseux : dépendance facultative
             from psycopg.rows import dict_row

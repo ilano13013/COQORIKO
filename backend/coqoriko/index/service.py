@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 from ..bot.dedup import bands, content_hash, hamming, simhash, to_signed
 from ..bot.extract import Extracted
 from ..bot.urls import domain_of
-from ..db import Database
+from ..db import Database, url_hash
 from ..rank.quality import assess
 from .engine import IndexEngine, tokenize_fields
 
@@ -42,13 +42,15 @@ class Indexer:
 
     def _anchors_for(self, url: str) -> str:
         rows = self.db.query(
-            "SELECT anchor FROM links WHERE dst_url = ? AND nofollow = 0 AND anchor IS NOT NULL AND anchor <> '' LIMIT 50",
-            (url,),
+            "SELECT anchor FROM links WHERE dst_hash = ? AND dst_url = ? AND nofollow = 0 AND anchor IS NOT NULL "
+            "AND anchor <> '' LIMIT 50",
+            (url_hash(url), url),
         )
         return " ".join(r["anchor"] for r in rows)[:5000]
 
     def _preference(self, url: str) -> tuple:
-        inl = self.db.scalar("SELECT COUNT(DISTINCT src_doc_id) AS n FROM links WHERE dst_url = ? AND nofollow = 0", (url,), 0)
+        inl = self.db.scalar("SELECT COUNT(DISTINCT src_doc_id) AS n FROM links WHERE dst_hash = ? AND dst_url = ? "
+                             "AND nofollow = 0", (url_hash(url), url), 0)
         return (int(inl), -len(url))
 
     def _find_near_duplicate(self, sh: int, exclude_id: int | None) -> dict | None:
@@ -151,9 +153,10 @@ class Indexer:
             self.db.execute("DELETE FROM links WHERE src_doc_id = ?", (doc_id,))
             src_reg = dom
             self.db.executemany(
-                "INSERT INTO links(src_doc_id, dst_url, anchor, nofollow, internal) VALUES (?, ?, ?, ?, ?) "
-                "ON CONFLICT(src_doc_id, dst_url) DO NOTHING",
-                [(doc_id, l.url, l.anchor[:200], 1 if l.nofollow else 0, 1 if domain_of(l.url) == src_reg else 0)
+                "INSERT INTO links(src_doc_id, dst_hash, dst_url, anchor, nofollow, internal) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(src_doc_id, dst_hash) DO NOTHING",
+                [(doc_id, url_hash(l.url), l.url, l.anchor[:200], 1 if l.nofollow else 0,
+                  1 if domain_of(l.url) == src_reg else 0)
                  for l in ex.links],
             )
             self.db.execute("DELETE FROM images WHERE doc_id = ?", (doc_id,))

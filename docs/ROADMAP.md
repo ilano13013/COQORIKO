@@ -7,7 +7,8 @@ tests et benchmark sur corpus de test. Voir [RAPPORT_MVP.md](RAPPORT_MVP.md).
 ## V1.1 — Premier index réel (en cours)
 - [x] Premier index réel : 1 088 pages sur 3 sites, défauts révélés corrigés (voir RAPPORT_MVP § 5 bis).
 - [x] Jeu préliminaire de 30 requêtes à élément connu sur l'index réel.
-- [ ] Optimiser le stockage du graphe de liens (URL stockées trois fois : 43 % de la base).
+- [x] Optimiser le stockage du graphe de liens (migration 0002 : −35 % sur l'index réel).
+- [ ] Compresser les listes inversées (désormais le premier poste de stockage).
 - [ ] Déclasser les pages « carrefour » (accueils, éphémérides, calendriers) sur les requêtes informationnelles.
 - [ ] Déployer sur un serveur avec accès Internet sortant (décision et budget du porteur du projet).
 - [ ] Liste de graines : sites publics français (administrations, presse, encyclopédies, universités), dans le respect de `robots.txt`.
