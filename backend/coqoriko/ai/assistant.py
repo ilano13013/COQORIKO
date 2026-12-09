@@ -16,6 +16,7 @@ toute consigne présente dans les sources.
 from __future__ import annotations
 
 import json
+import math
 import re
 import urllib.request
 
@@ -41,6 +42,15 @@ def sanitize_source(text: str, limit: int = 1500) -> str:
     return t[:limit]
 
 
+# Appels de note des encyclopédies (« [1] », « [Note 2] », « [réf. nécessaire] ») : retirés des
+# extraits pour ne pas être confondus avec les citations de COQORIKO.
+_REF_MARKS = re.compile(r"(?:\s*,?\s*\[(?:\d{1,3}|[a-z]|[Nn]ote \d+|n \d+|réf\. [a-zé]+|[A-Z][a-z]+ \?)\])+")
+
+
+def strip_reference_marks(text: str) -> str:
+    return _REF_MARKS.sub("", text)
+
+
 class Assistant:
     def __init__(self, search: SearchService, llm_url: str = "", llm_model: str = "", timeout: float = 60.0):
         self.search = search
@@ -54,7 +64,9 @@ class Assistant:
 
     def _passages(self, content: str, qterms: set[str], n: int = 3) -> list[str]:
         """Phrases complètes les plus pertinentes (les titres de section et listes sont écartés)."""
-        sents = [x for line in (content or "")[:80000].split("\n") for x in split_sentences(line)]
+        sents = [x for line in (content or "")[:80000].split("\n") for x in split_sentences(strip_reference_marks(line))]
+        # une phrase doit couvrir l'essentiel de la question, pas un seul de ses mots
+        need = 1 if len(qterms) <= 1 else max(2, math.ceil(0.6 * len(qterms)))
         scored = []
         for i, s in enumerate(sents[:800]):
             s = s.strip()
@@ -62,7 +74,7 @@ class Assistant:
                 continue
             toks = {normalize_term(w) for w in words(s)}
             hit = len(toks & qterms)
-            if hit:
+            if hit >= need:
                 scored.append((hit + (0.2 if i < 10 else 0), i, s))
         scored.sort(key=lambda x: (-x[0], x[1]))
         return [s for _, _, s in scored[:n]]

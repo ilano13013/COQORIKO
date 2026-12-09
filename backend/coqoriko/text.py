@@ -16,7 +16,8 @@ STOPWORDS = {
         """a au aux avec ce ces dans de des du elle en et eux il ils je la le les leur lui ma mais me meme mes moi mon ne
         nos notre nous on ou par pas pour qu que qui sa se ses son sur ta te tes toi ton tu un une vos votre vous c d j l
         m n s t y ete etre est sont etait cette cet ca ici la plus tres aussi comme sans sous entre vers chez donc or ni
-        car si tout tous toute toutes autre autres leurs dont ont avait fait faire peut""".split()
+        car si tout tous toute toutes autre autres leurs dont ont avait fait faire peut
+        quel quelle quels quelles lequel laquelle lesquels lesquelles comment pourquoi quand combien""".split()
     ),
     "en": set(
         """a an and are as at be by for from has have he her his i in is it its of on or our she that the their them
