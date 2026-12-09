@@ -21,7 +21,7 @@ from .query.language import LanguageResources
 from .query.parser import QueryPlan, parse_query
 from .rank.ranker import Scored, bm25f, diversify, freshness, merge_weights, url_depth_score
 from .settings_store import get_setting
-from .text import ALL_STOPWORDS, analyze, fold, normalize_term, split_sentences, stem, strip_reference_marks, words
+from .text import ALL_STOPWORDS, analyze, fold, folded_words, normalize_term, split_sentences, stem, strip_reference_marks, words
 
 META_COLS = ("id, url, canonical_url, domain, title, description, lang, country, published_at, modified_at, crawled_at, "
              "content_type, category, authority, quality, spam_score, len_title, len_desc, len_body, len_url, len_anchor, "
@@ -88,8 +88,12 @@ def make_snippet(content: str, description: str, qterms: set[str], max_len: int 
     prefixes = {t[:4] for t in qterms if t}
     n_q = len(qterms)
     sents: list[tuple[int, str]] = []
-    for li, line in enumerate(content[:60000].split("\n") if content else []):
-        for x in split_sentences(strip_reference_marks(line)):
+    # Une seule passe de nettoyage sur le texte, et seulement les 600 premières phrases (+1 pour l'aperçu
+    # de la suivante) : découper un article entier coûtait ≈ 10 ms par résultat.
+    for li, line in enumerate(strip_reference_marks(content[:60000]).split("\n") if content else []):
+        if len(sents) > 600:
+            break
+        for x in split_sentences(line):
             sents.append((li, x))
     for i, (li, s) in enumerate(sents[:600]):
         if len(s) < 25 or (len(s) < 90 and not re.search(r"[.!?…:;]$", s) and s == s.strip() and i < len(sents) - 1
@@ -464,7 +468,7 @@ class SearchService:
                 body = contents.get(s.doc_id, "")
                 ftitle = " ".join(fold(x) for x in words(s.doc.get("title") or ""))
                 full_needed = bool(plan.phrases or plan.excluded_phrases)
-                folded = [fold(x) for x in words(body if full_needed else body[:STAGE2_CHARS])]
+                folded = folded_words(body if full_needed else body[:STAGE2_CHARS])
                 fbody = " ".join(folded)
                 if full_needed:
                     if any(ph not in fbody and ph not in ftitle for ph in plan.phrases):

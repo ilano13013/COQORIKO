@@ -54,7 +54,14 @@ def words(text: str) -> list[str]:
         return []
     text = _APOS_RE.sub(" ' ", text)
     # suppression des élisions (l', d', qu'…)
-    return [w for w in _WORD_RE.findall(text) if fold(w) not in _ELISIONS]
+    return [w for w in _WORD_RE.findall(text) if len(w) > 6 or fold(w) not in _ELISIONS]
+
+
+def folded_words(text: str) -> list[str]:
+    """``[fold(w) for w in words(text)]`` en une passe (chaque mot n'est replié qu'une fois)."""
+    if not text:
+        return []
+    return [f for f in map(fold, _WORD_RE.findall(_APOS_RE.sub(" ' ", text))) if f not in _ELISIONS]
 
 
 @lru_cache(maxsize=200_000)
@@ -152,7 +159,7 @@ def compound_joins(text: str, limit: int = 2000) -> list[str]:
 
 # Appels de note des encyclopédies (« [1] », « [Note 2] », « [réf. nécessaire] ») : retirés des
 # extraits pour ne pas être confondus avec les citations de COQORIKO.
-_REF_MARKS = re.compile(r"(?:\s*,?\s*\[(?:\d{1,3}|[a-z]|[Nn]ote \d+|n \d+|réf\. [a-zé]+|[A-Z][a-z]+ \?)\])+")
+_REF_MARKS = re.compile(r"(?:[ \t\u00a0]*,?[ \t\u00a0]*\[(?:\d{1,3}|[a-z]|[Nn]ote \d+|n \d+|réf\. [a-zé]+|[A-Z][a-z]+ \?)\])+")
 
 
 def strip_reference_marks(text: str) -> str:
