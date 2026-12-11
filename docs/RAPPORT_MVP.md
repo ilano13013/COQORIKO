@@ -8,7 +8,7 @@ La chaîne complète **URL découverte → exploration → extraction → nettoy
 indexation → recherche → classement → affichage** fonctionne. Elle est couverte par des tests
 automatisés sur SQLite et sur PostgreSQL, et elle a produit un **premier index réel de 1 088 pages**
 publiques françaises (fr.wikipedia.org, insee.fr, culture.gouv.fr), seuls sites que l'environnement
-de développement autorisait. Ce premier contact avec le web réel a révélé **onze défauts** invisibles
+de développement autorisait. Ce premier contact avec le web réel a révélé **quatorze défauts** invisibles
 sur le corpus de test ; tous sont corrigés et couverts par un test (§ 5 bis).
 
 ## 2. Fonctionnalités opérationnelles (testées)
@@ -45,8 +45,8 @@ sur le corpus de test ; tous sont corrigés et couverts par un test (§ 5 bis).
 
 | Suite | Résultat |
 |---|---|
-| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy, migrations) | **83/83 réussis** |
-| Même suite sur **PostgreSQL 16** | **83/83 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
+| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy, migrations) | **84/84 réussis** |
+| Même suite sur **PostgreSQL 16** | **84/84 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
 | Test navigateur Playwright (`frontend/tests/e2e.mjs`) | **10/10 étapes** dont « aucune requête vers un hôte tiers » |
 | Sauvegarde `pg_dump` → restauration dans une base vierge | 23 documents restaurés sur 23 |
 | Typage `vue-tsc` + build Vite | OK (JS principal 44 Ko gzip) |
@@ -61,6 +61,7 @@ arrêté, page devenue 404 retirée au recrawl, reprise après interruption, mé
 ## 5. Nombre réel de pages indexées
 - **Web réel : 1 088 pages** (fr.wikipedia.org 446, www.culture.gouv.fr 360, www.insee.fr 282), explorées
   le 9 décembre 2026 en 23 min, 1 469 requêtes, robots.txt respecté (45 pages refusées), 45 `noindex`.
+  **1 084 pages** depuis le retrait de trois variantes `?limit=` et d'une page de recherche interne (§ 5 bis n° 13).
   Cinq autres sites autorisés n'ont rien donné, sans contournement : 403 au robot (education.gouv.fr,
   economie.gouv.fr), robots.txt injoignable (data.gouv.fr), redirection hors liste (service-public.fr),
   accueil `noindex` (vie-publique.fr). Détails : [BENCHMARK.md § 3](BENCHMARK.md).
@@ -83,6 +84,9 @@ arrêté, page devenue 404 retirée au recrawl, reprise après interruption, mé
 | 9 | Mots interrogatifs obligatoires, appels de note, dates de création | « Quel est le taux de chômage » sans réponse ; « [1],[Note 1] » dans les extraits ; article daté de 2005 | Mots vides, nettoyage, date de modification |
 | 10 | Règle « ferme de liens » comptant les menus du site | 30 % des pages signalées comme suspectes, dont des publications officielles | Liens externes seulement, plancher de 30 ; 10 pages restent signalées |
 | 11 | Expression exacte et composés | « plateforme ouverte du patrimoine » ne reconnaissait pas « plate-forme ouverte du patrimoine » | Mots en deux parties soudés pour l'expression et la proximité |
+| 12 | Titre : « Seconde République (Espagne) » valait « République » | « république » ne plaçait pas l'article République en tête | Précision du titre (part du titre couverte par la requête) |
+| 13 | Paramètres d'affichage et moteur interne | `/actualites?limit=9`, `?limit=30`, `?limit=60` indexées en plus de `/actualites` ; page `/recherche?…` indexée | `limit`, `sort`, `per_page`… retirés des URL ; `/recherche?…` écartée |
+| 14 | `coqoriko remove` après changement de normalisation | Retirer `…?limit=30` supprimait `/actualites` (sa forme normalisée) | L'URL exacte est cherchée d'abord |
 
 ## 6. Performances mesurées
 Voir [BENCHMARK.md](BENCHMARK.md).
@@ -108,7 +112,10 @@ Voir [BENCHMARK.md](BENCHMARK.md).
   de développement : ils mesurent la capacité à retrouver une page précise, pas la pertinence générale.
   Les corrections ont été diagnostiquées sur ces mêmes requêtes ; un **jeu de contrôle** de 19 requêtes
   tirées au hasard et rédigées avant toute recherche donne NDCG@10 = **0,974**, MRR = **0,965**,
-  rappel@10 = 1,0 (mesure unique, sans réglage).
+  rappel@10 = 1,0 (mesure unique, sans réglage). Un **second jeu de contrôle** (20 requêtes) donne en
+  première mesure NDCG@10 = **0,762**, MRR = **0,718**, rappel@10 = 0,90 : le premier jeu était plus
+  facile. Après corrections du moteur et de trois jugements erronés : 0,957 / 0,947 (non indépendant).
+  **Qualité actuelle : entre 0,76 et 0,97 selon le jeu, sur trois sites** (voir BENCHMARK § 3).
 - Constat qualitatif : les pages « carrefour » (accueil de Wikipédia, éphémérides, calendriers de
   l'INSEE) remontent encore trop souvent en positions 2 à 5.
 - Une mesure significative exige un index de taille réelle et un jeu de jugements indépendant d'au moins 200 requêtes.

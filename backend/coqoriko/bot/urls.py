@@ -10,6 +10,9 @@ TRACKING_PARAMS = {
     "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "gclid", "fbclid", "msclkid",
     "dclid", "yclid", "mc_cid", "mc_eid", "_ga", "_gl", "igshid", "ref_src", "xtor",
 }
+# Paramètres d'affichage : même contenu, autre présentation (« ?limit=60 » d'une liste d'actualités).
+DISPLAY_PARAMS = {"limit", "per_page", "perpage", "items_per_page", "page_size", "pagesize", "sort", "order", "orderby",
+                  "sort_by", "sortby", "view", "display", "layout"}
 SESSION_PARAMS = {"phpsessid", "jsessionid", "sid", "sessionid", "session_id", "aspsessionid", "cfid", "cftoken"}
 SKIP_EXTENSIONS = {
     ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".ico", ".bmp", ".tif", ".tiff", ".avif",
@@ -66,7 +69,7 @@ def normalize_url(url: str, base: str | None = None) -> str | None:
         path += "/"
     query_items = [
         (k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
-        if k.lower() not in TRACKING_PARAMS and k.lower() not in SESSION_PARAMS
+        if k.lower() not in TRACKING_PARAMS and k.lower() not in SESSION_PARAMS and k.lower() not in DISPLAY_PARAMS
     ]
     query_items.sort()
     query = urlencode(query_items, safe=_SAFE_QUERY.replace("&", "").replace("=", ""))
@@ -104,6 +107,9 @@ def has_skipped_extension(url: str) -> bool:
     return ext in SKIP_EXTENSIONS
 
 
+_INTERNAL_SEARCH = re.compile(r"/(recherche|rechercher|search|suche|buscar|cerca)/?$", re.I)
+
+
 def trap_reason(url: str, max_depth_segments: int = 15) -> str | None:
     """Heuristiques de détection des pièges d'exploration (espaces d'URL infinis)."""
     if len(url) > MAX_URL_LENGTH:
@@ -119,6 +125,9 @@ def trap_reason(url: str, max_depth_segments: int = 15) -> str | None:
             return "segments-repetes"
     if len(parse_qsl(p.query)) > 8:
         return "trop-de-parametres"
+    # Pages de résultats du moteur interne d'un site : générées à la demande, sans contenu propre
+    if p.query and _INTERNAL_SEARCH.search(p.path):
+        return "recherche-interne"
     # calendriers infinis : années très éloignées
     year_now = datetime.now(timezone.utc).year
     for m in re.finditer(r"(?<!\d)(1[0-9]{3}|2[0-9]{3})(?!\d)", p.path + "?" + p.query):

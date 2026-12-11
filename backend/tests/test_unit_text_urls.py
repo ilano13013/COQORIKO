@@ -83,3 +83,12 @@ def test_signed_tokens_keep_the_sign():
     assert signed_tokens("fuseau UTC+10") == ["utc+10"]
     assert signed_tokens("UTC+05:30") == ["utc+5"]
     assert signed_tokens("plate-forme, score 3-2, A-1") == []
+
+
+def test_display_params_and_internal_search():
+    assert normalize_url("https://a.fr/actualites?limit=60") == "https://a.fr/actualites"
+    assert normalize_url("https://a.fr/actualites?page=2&sort=date") == "https://a.fr/actualites?page=2"
+    assert normalize_url("https://a.fr/stat/1?geo=COM-52315") == "https://a.fr/stat/1?geo=COM-52315"
+    assert trap_reason("https://a.fr/recherche?query=&page=1") == "recherche-interne"
+    assert trap_reason("https://a.fr/recherche") is None  # page d'accueil du moteur interne, sans paramètre
+    assert trap_reason("https://a.fr/outils/recherche-documentaire?x=1") is None

@@ -64,6 +64,11 @@ def folded_words(text: str) -> list[str]:
     return [f for f in map(fold, _WORD_RE.findall(_APOS_RE.sub(" ' ", text))) if f not in _ELISIONS]
 
 
+# Pluriels en -is que la règle générale protège (elle préserve « paris », « avis », « bois », « mois »…).
+_IS_PLURALS = frozenset("""rois lois emplois envois renvois convois beffrois desarrois essais delais
+balais appuis ennuis etuis minois""".split())
+
+
 @lru_cache(maxsize=200_000)
 def stem(word: str) -> str:
     """Racinisation légère, prudente et indépendante de la langue (pluriels FR/EN).
@@ -81,6 +86,8 @@ def stem(word: str) -> str:
         return w[:-1]  # chateaux → chateau
     if n > 4 and w.endswith("ies") and not w.endswith("eies"):
         return w[:-3] + "y"  # companies → company
+    if w in _IS_PLURALS:
+        return w[:-1]
     if w.endswith("ss") or w.endswith("us") or w.endswith("is"):
         return w
     if w.endswith("s") or (w.endswith("x") and n > 4 and w[-2] in "ue"):

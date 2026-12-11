@@ -123,6 +123,26 @@ def make_snippet(content: str, description: str, qterms: set[str], max_len: int 
     return best, _highlight_segments(best, qterms)
 
 
+_SITE_SUFFIX = re.compile(r"\s+[—–|·-]\s+[^—–|·]*$")
+
+
+def _title_match(title: str, match_terms: tuple[list[str], dict[str, str]]) -> float:
+    """Part du titre couverte par la requête × part de la requête présente dans le titre.
+
+    « République » pour « république » vaut 1 ; « Seconde République (Espagne) » 1/3 ; le nom du site
+    en fin de titre (« — Wikipédia », « | Insee ») est ignoré."""
+    required, syn = match_terms  # termes saisis ; variante ou synonyme -> terme saisi
+    main = title
+    for _ in range(2):  # « Titre | Rubrique | Site »
+        main = _SITE_SUFFIX.sub("", main) or main
+    toks = set(analyze(main))
+    if not toks or not required:
+        return 0.0
+    covered = {t for t in required if t in toks} | {syn[s] for s in toks if s in syn}
+    precision = sum(1 for t in toks if t in required or t in syn) / len(toks)
+    return precision * len(covered) / len(required)
+
+
 def _merge_split(tokens: list[str], targets: set[str]) -> list[str]:
     """Soude deux mots consécutifs quand leur concaténation est un mot de la requête."""
     out: list[str] = []
@@ -365,6 +385,7 @@ class SearchService:
         for t in plan.signed_terms:
             term_weights.setdefault(t, 1.0)  # nombre signé : distingue « utc-10 » de « utc+10 », sans être exigé
         lookup = list(term_weights)
+        match_terms = (required, syn)
         if not lookup and plan.site:
             # requête « site:exemple.fr » seule : on liste les documents du site par autorité
             rows = self.db.query("SELECT id FROM documents WHERE domain = ? OR domain LIKE ? ORDER BY authority DESC LIMIT 1000",
@@ -440,6 +461,7 @@ class SearchService:
                 "spam": float(d.get("spam_score") or 0),
                 "url_depth": url_depth_score(d["url"]),
                 "navigational": 0.0,
+                "title_match": _title_match(d.get("title") or "", match_terms) if required else 0.0,
             }
             if intent.navigational_target:
                 tgt = intent.navigational_target
@@ -516,7 +538,8 @@ class SearchService:
                 + w["phrase"] * f.get("phrase", 0) + w["proximity"] * f.get("proximity", 0)
                 + w["authority"] * f.get("authority", 0) + w["quality"] * f.get("quality", 0)
                 + fresh_w * f.get("freshness", 0) + w["spam"] * f.get("spam", 0)
-                + w["url_depth"] * f.get("url_depth", 0) + w["navigational"] * f.get("navigational", 0))
+                + w["url_depth"] * f.get("url_depth", 0) + w["navigational"] * f.get("navigational", 0)
+                + w.get("title_match", 0) * f.get("title_match", 0))
 
     # ------------------------------------------------------------------
     def _image_results(self, scored: list[Scored], qterms: set[str], start: int, per_page: int) -> tuple[list[dict], int]:

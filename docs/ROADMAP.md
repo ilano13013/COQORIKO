@@ -11,7 +11,8 @@ tests et benchmark sur corpus de test. Voir [RAPPORT_MVP.md](RAPPORT_MVP.md).
 - [x] Ranger les listes inversées par impact (migration 0003 : 154 → 140 Mo).
 - [ ] Compresser les listes inversées (codage delta par blocs), au-delà de ce que permet SQL.
 - [x] Signes dans les requêtes (« utc-10 » / « UTC+10 ») : jeton signé à l'index et à la requête.
-- [ ] Nouveau jeu de contrôle (le premier a servi à corriger « utc-10 »).
+- [x] Second jeu de contrôle : 0,762 en première mesure (voir BENCHMARK) ; corrections faites.
+- [ ] Troisième jeu de contrôle, plus grand (≥ 50 requêtes), pour mesurer les corrections du second.
 - [ ] Jeu de jugements par des évaluateurs extérieurs à l'équipe.
 - [ ] Déclasser les pages « carrefour » (accueils, éphémérides, calendriers) sur les requêtes informationnelles.
 - [ ] Déployer sur un serveur avec accès Internet sortant (décision et budget du porteur du projet).

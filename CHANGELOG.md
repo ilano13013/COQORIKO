@@ -16,6 +16,11 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
 
 - Migration 0002 : graphe de liens indexé par empreinte 64 bits de l'URL et tables `WITHOUT ROWID`
   (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
+- Signal « précision du titre » (poids 0,5) ; atténuation de diversité 0,55 → 0,7.
+- Pluriels en -is (rois, lois, emplois, essais…) ramenés au singulier.
+- Robot : paramètres d'affichage (`limit`, `sort`, `per_page`…) retirés des URL ; pages du moteur interne d'un site écartées.
+- `coqoriko remove` cherche d'abord l'URL exacte (après un changement de normalisation, il retirait la mauvaise page).
+- Second jeu de contrôle (`bench/qrels_reel_controle2.json`) : 0,762 en première mesure.
 - Nombres signés indexés en un jeton (« UTC−10:00 » → `utc-10`), utilisés pour renforcer la requête.
 - Migration 0003 : listes inversées de clé `(term, impact, doc_id)`, index `(term, impact)` supprimé ; 154 → 140 Mo.
 - Migrations : les commentaires SQL sont retirés avant le découpage en instructions (un « ; » y coupait une instruction).

@@ -23,7 +23,8 @@ La page publique `/robot` de chaque instance explique le robot aux webmasters.
 | 404 / 410 | Page retirée de l'index. |
 | Sitemaps | Déclarés dans `robots.txt` (URL absolues ou relatives) ; index de sitemaps ; `lastmod`. |
 | Taille | 5 Mo maximum par réponse ; types HTML/XHTML/XML uniquement. |
-| Pièges | URL trop longues ou profondes, segments répétés, trop de paramètres, calendriers infinis : ignorés. |
+| Pièges | URL trop longues ou profondes, segments répétés, trop de paramètres, calendriers infinis, pages de résultats du moteur interne d'un site (`/recherche?…`, `/search?…`) : ignorés. |
+| Normalisation | Paramètres de suivi (`utm_*`, `gclid`…), de session et d'affichage (`limit`, `per_page`, `sort`, `order`, `view`…) retirés ; paramètres triés. `page=` est conservé (contenu différent). |
 | Recrawl | Adaptatif : une page stable est revisitée de moins en moins souvent (jusqu'à 60 j), une page d'actualité plus souvent. Requêtes conditionnelles `If-None-Match` / `If-Modified-Since`. |
 | CAPTCHA, paywall, authentification | **Jamais contournés.** Pas de cookies, pas d'exécution de JavaScript. |
 | Réseaux privés | Adresses privées, locales, de lien local et réservées refusées (protection SSRF). |

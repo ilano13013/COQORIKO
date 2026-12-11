@@ -138,7 +138,10 @@ def cmd_remove(a):
     from .bot.urls import normalize_url
 
     core = _core()
-    url = normalize_url(a.url)
+    # D'abord l'URL telle quelle : un document enregistré avant un changement des règles de normalisation
+    # (« ?limit=60 ») ne correspond plus à sa forme normalisée, qui désigne une AUTRE page.
+    exact = core.db.scalar("SELECT COUNT(*) AS n FROM documents WHERE url = ?", (a.url,), 0)
+    url = a.url if exact else normalize_url(a.url)
     ok = core.indexer.remove_url(url) if url else False
     if a.block and url:
         import time

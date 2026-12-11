@@ -118,6 +118,47 @@ Suite donnée : un mot suivi d'un nombre signé est désormais indexé en un seu
 une mesure indépendante** : la correction vise l'échec qu'il a révélé. La valeur de référence
 reste 0,974 / 0,965 ; un nouveau jeu de contrôle sera nécessaire pour la prochaine mesure.
 
+### Second jeu de contrôle — 11 décembre 2026 (`bench/qrels_reel_controle2.json`)
+20 pages tirées au hasard (graine 20261211), hors pages des deux jeux précédents et hors pages
+d'aide, de modèle et de catégorie de Wikipédia ; requêtes rédigées avant toute recherche.
+
+**Première mesure, valeur de référence : NDCG@10 = 0,762 ; MRR = 0,718 ; rappel@10 = 0,90.**
+Nettement moins bon que le premier jeu de contrôle : ce dernier était plus facile, et les chiffres
+précédents surestimaient la qualité. Analyse des sept échecs :
+
+| Requête | Cause | Nature |
+|---|---|---|
+| « qu'est-ce qu'une république », « liste des rois de france » | Le signal de titre ne mesurait que la part de la requête présente dans le titre : « Seconde République (Espagne) » valait « République » ; « rois » n'était pas ramené à « roi » | Défaut du moteur |
+| « première république française », « politique audiovisuelle … » | Cible deuxième en score brut, repoussée par la pénalité de diversité (0,55 par résultat supplémentaire d'un même site) | Défaut du moteur |
+| « actualités du ministère de la culture » | La page tirée au sort était `/actualites?limit=60`, double de `/actualites` (paramètre d'affichage non normalisé) | Défaut du robot + jugement |
+| « architecture et patrimoine martinique » | Deux pages de même titre dans deux rubriques du site ; l'autre est aussi valable | Jugement |
+| « cyme ville antique » | L'article « Cyme » traite de botanique : la requête ne décrivait pas la page | Jugement (erreur de rédaction) |
+
+Corrections du moteur : signal **précision du titre** (part du titre, hors nom du site, couverte par
+la requête ; poids 0,5) ; atténuation de diversité 0,55 → **0,7** ; pluriels en -is protégés par
+la règle générale (rois, lois, emplois, essais…) ramenés au singulier ; paramètres d'affichage
+(`limit`, `sort`, `per_page`…) retirés à la normalisation des URL ; pages de résultats du moteur
+interne d'un site (`/recherche?…`) écartées par le robot. Avec les jugements d'origine, le jeu passe
+à 0,870 / 0,842 (0,8 en poids de titre dégradait le premier jeu de contrôle : écarté).
+
+Puis correction des jugements, documentée dans le fichier : « cyme » retirée, « actualités » pointe
+vers `/actualites`, « martinique » accepte les deux pages. Résultat : **0,957 / 0,947, rappel 1,0
+(19 requêtes)** — chiffre **non indépendant** (diagnostic et corrections faits sur ce jeu).
+
+| Jeu | Requêtes | NDCG@10 | MRR | Indépendant ? |
+|---|---|---|---|---|
+| Diagnostic | 30 | 0,988 | 0,983 | non |
+| Contrôle 1 (avant « utc-10 ») | 19 | 0,974 | 0,965 | oui (mesure unique) |
+| **Contrôle 2, première mesure** | 20 | **0,762** | **0,718** | **oui (mesure unique)** |
+| Contrôle 2 après corrections | 19 | 0,957 | 0,947 | non |
+
+La valeur la plus honnête de la qualité actuelle est donc **entre 0,76 et 0,97 selon le jeu**,
+sur trois sites seulement : il faut un jeu plus grand, jugé hors de l'équipe.
+
+Latence le même jour (68 requêtes, temps CPU, cinq passes) : P50 ≈ 95 ms, P95 ≈ 160–205 ms. La
+machine d'exécution a changé depuis les mesures précédentes : ces valeurs ne leur sont pas
+directement comparables.
+
 ### Volume
 Base SQLite avant la migration 0002 : 237 Mo pour 1 088 pages (27 Mo de texte), soit ≈ 218 Ko par
 page, dont 102 Mo pour le graphe de liens et ses index (84 433 liens ; URL longues stockées trois

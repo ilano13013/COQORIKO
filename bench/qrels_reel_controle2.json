@@ -1,0 +1,121 @@
+{
+ "name": "web-réel-contrôle-2 (19 requêtes à élément connu, tirage aléatoire)",
+ "description": "Second jeu de contrôle (le premier a servi à corriger « utc-10 ») : 20 pages tirées au hasard (graine 20261211) parmi les pages non suspectes de plus de 150 mots, hors pages d'aide, de modèle et de catégorie de Wikipédia et hors pages des deux jeux précédents. Requêtes rédigées avant toute recherche, mesure unique, aucun réglage ensuite. Jugements de l'équipe de développement, non indépendants. Corrections de jugement après la première mesure (NDCG@10 0,762, MRR 0,718 sur 20 requêtes, à conserver comme valeur de référence) : « cyme ville antique » retirée (l'article Cyme traite de botanique, la requête ne le décrivait pas) ; « actualités du ministère de la culture » pointe vers /actualites (la variante ?limit=60 tirée au sort est la même liste, désormais fusionnée) ; « architecture et patrimoine martinique » accepte aussi la seconde page de même titre.",
+ "queries": [
+  {
+   "q": "codes pays iso 3166",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/ISO_3166-1": 3
+   }
+  },
+  {
+   "q": "JFK président",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/John_Fitzgerald_Kennedy": 3
+   }
+  },
+  {
+   "q": "qu'est-ce qu'une république",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/R%C3%A9publique": 3
+   }
+  },
+  {
+   "q": "état unitaire définition",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/%C3%89tat_unitaire": 3
+   }
+  },
+  {
+   "q": "entreprises Poulangy",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9027553?geo=COM-52401": 3
+   }
+  },
+  {
+   "q": "fuseau utc-9",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/UTC%E2%88%9209:00": 3
+   }
+  },
+  {
+   "q": "label orchestre national en région",
+   "relevant": {
+    "https://www.culture.gouv.fr/aides-demarches/protections-labels-et-appellations/label-orchestre-national-en-region": 3
+   }
+  },
+  {
+   "q": "île juan de nova",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/%C3%8Ele_Juan_de_Nova": 3
+   }
+  },
+  {
+   "q": "liste des rois de france",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Roi_de_France": 3
+   }
+  },
+  {
+   "q": "établissements Vesaignes-sous-Lafauche",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9027553?geo=COM-52517": 3
+   }
+  },
+  {
+   "q": "centre d'art contemporain d'intérêt national",
+   "relevant": {
+    "https://www.culture.gouv.fr/aides-demarches/protections-labels-et-appellations/label-centre-d-art-contemporain-d-interet-national-cacin": 3
+   }
+  },
+  {
+   "q": "soutien au design ministère",
+   "relevant": {
+    "https://www.culture.gouv.fr/thematiques/design": 3
+   }
+  },
+  {
+   "q": "première république française",
+   "relevant": {
+    "https://fr.wikipedia.org/wiki/Premi%C3%A8re_R%C3%A9publique_(France)": 3
+   }
+  },
+  {
+   "q": "itinéraires culturels du conseil de l'europe",
+   "relevant": {
+    "https://www.culture.gouv.fr/aides-demarches/protections-labels-et-appellations/programme-des-itineraires-culturels-du-conseil-de-l-europe-icce": 3
+   }
+  },
+  {
+   "q": "nombre d'entreprises Torcenay 2024",
+   "relevant": {
+    "https://www.insee.fr/fr/statistiques/9027553?geo=COM-52492": 3
+   }
+  },
+  {
+   "q": "politique audiovisuelle ministère de la culture",
+   "relevant": {
+    "https://www.culture.gouv.fr/thematiques/audiovisuel": 3
+   }
+  },
+  {
+   "q": "actualités du ministère de la culture",
+   "relevant": {
+    "https://www.culture.gouv.fr/actualites": 3
+   }
+  },
+  {
+   "q": "aide aux industries culturelles et créatives",
+   "relevant": {
+    "https://www.culture.gouv.fr/thematiques/industries-culturelles-et-creatives": 3
+   }
+  },
+  {
+   "q": "architecture et patrimoine martinique",
+   "relevant": {
+    "https://www.culture.gouv.fr/regions/dac-martinique/disciplines-et-secteurs/architecture-et-patrimoine": 3,
+    "https://www.culture.gouv.fr/regions/dac-martinique/ressources/architecture-et-patrimoine": 3
+   }
+  }
+ ]
+}

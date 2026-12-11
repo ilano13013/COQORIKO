@@ -9,7 +9,7 @@ moteur tiers (ni Google, ni Bing, ni Yahoo, ni Brave, ni SerpAPI) : chaque résu
 page que COQORIKOBot a lui-même explorée, dans le respect de `robots.txt`.
 
 > **État : V1.1 — MVP fonctionnel, premier index réel de 1 088 pages.**
-> Le pipeline complet fonctionne de bout en bout, couvert par 83 tests automatisés (SQLite et
+> Le pipeline complet fonctionne de bout en bout, couvert par 84 tests automatisés (SQLite et
 > PostgreSQL) et un test navigateur. Il a exploré et indexé 1 088 pages publiques françaises
 > (fr.wikipedia.org, insee.fr, culture.gouv.fr) — un volume de démonstration, pas encore un moteur
 > généraliste. Bilan honnête : [`docs/RAPPORT_MVP.md`](docs/RAPPORT_MVP.md).
@@ -55,7 +55,7 @@ Commandes principales (`.venv/bin/python -m coqoriko <commande>`) :
 ## Tests
 
 ```bash
-cd backend && ../.venv/bin/pytest -q                       # 83 tests (SQLite)
+cd backend && ../.venv/bin/pytest -q                       # 84 tests (SQLite)
 COQORIKO_TEST_DB_URL=postgresql://… ../.venv/bin/pytest -q # mêmes tests sur PostgreSQL
 cd frontend && npm run test:e2e                            # parcours navigateur (Playwright)
 ```
