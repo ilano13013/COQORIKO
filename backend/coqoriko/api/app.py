@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from .. import feedback as fb
 from ..ai.assistant import Assistant
 from ..bot.urls import normalize_url
 from ..config import BRAND
@@ -42,6 +43,15 @@ class RemovalIn(BaseModel):
 
 class SubmitIn(BaseModel):
     url: str = Field(max_length=2048)
+
+
+class FeedbackIn(BaseModel):
+    q: str = Field(min_length=1, max_length=500)
+    url: str = Field(min_length=8, max_length=2048, pattern="^https?://")
+    kind: str = Field(default="result", pattern="^(result|missing)$")
+    rank: int | None = Field(default=None, ge=1, le=1000)
+    grade: int | None = Field(default=None, ge=0, le=2)
+    comment: str = Field(default="", max_length=1000)
 
 
 class AskIn(BaseModel):
@@ -81,11 +91,33 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
             crawler = core.make_crawler()
             crawler_task["c"] = crawler
             crawler_task["t"] = asyncio.create_task(_crawl_forever(crawler))
+            crawler_task["a"] = asyncio.create_task(_authority_loop())
         yield
-        t = crawler_task.get("t")
-        if t:
-            t.cancel()
+        for key in ("t", "a"):
+            t = crawler_task.get(key)
+            if t:
+                t.cancel()
         core.metrics.flush()
+
+    async def _authority_loop(period: float = 300.0):
+        """Robot intégré : l'autorité (graphe des liens) est recalculée quand l'index a changé.
+        Sans cela, les pages explorées par le serveur gardaient une autorité nulle."""
+        from ..rank.authority import compute_authority
+
+        last: tuple | None = None
+        while True:
+            await asyncio.sleep(period)
+            try:
+                n = core.db.scalar("SELECT COUNT(*) AS n FROM documents", default=0)
+                links = core.db.scalar("SELECT COUNT(*) AS n FROM links", default=0)
+                if (n, links) != last:
+                    await asyncio.to_thread(compute_authority, core.db)
+                    core.search.clear_cache()
+                    last = (n, links)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("recalcul de l'autorité impossible ; nouvel essai plus tard")
 
     async def _crawl_forever(crawler):
         while True:
@@ -163,6 +195,50 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
     @app.get("/api/brand", tags=["système"])
     def brand():
         return BRAND
+
+    @app.get("/api/config", tags=["système"])
+    def public_config():
+        return {"essai": s.feedback_enabled}
+
+    # ---------------------------------------------------------- mode essai (local)
+    def _trial_only(request: Request) -> None:
+        if not s.feedback_enabled:
+            raise HTTPException(404, "Mode essai désactivé")
+
+    def _local_only(request: Request) -> None:
+        _trial_only(request)
+        host = request.client.host if request.client else ""
+        try:
+            if not ipaddress.ip_address(host).is_loopback:
+                raise HTTPException(403, "Export réservé à l'ordinateur local")
+        except ValueError:
+            raise HTTPException(403, "Export réservé à l'ordinateur local") from None
+
+    @app.post("/api/feedback", tags=["mode essai"], status_code=201, dependencies=[Depends(_trial_only)])
+    def give_feedback(body: FeedbackIn):
+        if body.kind == "result":
+            if body.grade is None:
+                raise HTTPException(422, "note manquante (0 = KO, 1 = moyen, 2 = bon)")
+            fb.record_result(core.db, body.q, body.url, body.rank, body.grade, body.comment)
+        else:
+            url = normalize_url(body.url)
+            if not url:
+                raise HTTPException(422, "URL invalide")
+            fb.record_missing(core.db, body.q, url, body.comment)
+        return {"ok": True}
+
+    @app.get("/api/feedback", tags=["mode essai"], dependencies=[Depends(_trial_only)])
+    def feedback_for_query(q: str = Query(..., min_length=1, max_length=500)):
+        return {"avis": fb.for_query(core.db, q)}
+
+    @app.get("/api/feedback/export", tags=["mode essai"], dependencies=[Depends(_local_only)])
+    def feedback_export(format: str = Query("md", pattern="^(md|json)$")):
+        stamp = time.strftime("%Y-%m-%d")
+        if format == "json":
+            return JSONResponse(fb.export_qrels(core.db), headers={
+                "Content-Disposition": f'attachment; filename="coqoriko-avis-{stamp}.json"'})
+        return Response(fb.export_markdown(core.db), media_type="text/markdown; charset=utf-8", headers={
+            "Content-Disposition": f'attachment; filename="coqoriko-avis-{stamp}.md"'})
 
     @app.post("/api/ai/ask", tags=["COQORIKO AI"])
     def ai_ask(body: AskIn):

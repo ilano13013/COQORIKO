@@ -12,6 +12,9 @@ tests et benchmark sur corpus de test. Voir [RAPPORT_MVP.md](RAPPORT_MVP.md).
 - [ ] Compresser les listes inversées (codage delta par blocs), au-delà de ce que permet SQL.
 - [x] Signes dans les requêtes (« utc-10 » / « UTC+10 ») : jeton signé à l'index et à la requête.
 - [x] Second jeu de contrôle : 0,762 en première mesure (voir BENCHMARK) ; corrections faites.
+- [x] Essai local gratuit (`essai.py`) avec notation des résultats et export des avis.
+- [x] Audit des dépendances (`scripts/audit.sh`) : aucune faille connue au 11 décembre 2026.
+- [ ] Essai du lanceur sous Windows et macOS.
 - [ ] Troisième jeu de contrôle, plus grand (≥ 50 requêtes), pour mesurer les corrections du second.
 - [ ] Jeu de jugements par des évaluateurs extérieurs à l'équipe.
 - [ ] Déclasser les pages « carrefour » (accueils, éphémérides, calendriers) sur les requêtes informationnelles.

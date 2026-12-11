@@ -43,13 +43,41 @@ def test_traps():
     assert trap_reason("https://ex.fr/article/2025/03/titre") is None
 
 
+def _statuses(db):
+    return {r["status"]: r["n"] for r in db.query("SELECT status, COUNT(*) AS n FROM frontier WHERE kind = 'page' GROUP BY status")}
+
+
 def test_domain_cap_holds_within_one_batch(core, sites):
-    """Un sitemap énorme ne doit pas dépasser le plafond de pages par domaine (bug corrigé)."""
+    """Un sitemap énorme ne doit pas dépasser le plafond de pages par domaine (bug corrigé) ; l'excédent est
+    gardé en réserve, dans la limite de 4 fois le plafond."""
     core.settings.crawl_max_pages_per_domain = 10
     c = core.make_crawler()
     c._load_domain_state()
-    n = c.add_urls([(f"{sites.base_a}/p{i}.html", 0.5, 1, "sitemap", "page") for i in range(100)])
-    assert n == 10
+    c.add_urls([(f"{sites.base_a}/p{i}.html", 0.5, 1, "sitemap", "page") for i in range(100)])
+    assert _statuses(core.db) == {"pending": 10, "waiting": 30}
+
+
+def test_domain_cap_counts_only_new_urls_and_useful_pages(core, sites):
+    """Les liens répétés (menus) ne consomment pas le plafond ; une URL refusée par robots.txt ou redirigée
+    rend sa place à la meilleure URL en réserve (bug : « 25 pages par site » donnait 8 à 12 pages)."""
+    core.settings.crawl_max_pages_per_domain = 5
+    c = core.make_crawler()
+    c._load_domain_state()
+    menu = [(f"{sites.base_a}/m{i}.html", 0.2, 1, "lien", "page") for i in range(3)]
+    assert c.add_urls(menu) == 3
+    assert c.add_urls(menu) == 0  # mêmes liens sur la page suivante : ni réinsérés ni recomptés
+    c.add_urls([(f"{sites.base_a}/q{i}.html", 0.5, 1, "lien", "page") for i in range(10)])
+    assert _statuses(core.db) == {"pending": 5, "waiting": 8}
+    c._finish(f"{sites.base_a}/m0.html", "robots", None)
+    c._finish(f"{sites.base_a}/m1.html", "redirect", 301)
+    st = _statuses(core.db)
+    assert st["pending"] == 5 and st["waiting"] == 6 and st["robots"] == 1 and st["redirect"] == 1
+    c._load_domain_state()  # reprise après redémarrage : même décompte
+    assert sum(c.domain_pages.values()) == 5
+    # plafond relevé (nouvel essai avec plus de pages) : la réserve comble la place
+    core.settings.crawl_max_pages_per_domain = 9
+    c._load_domain_state()
+    assert _statuses(core.db)["pending"] == 9
 
 
 def test_compound_joins():

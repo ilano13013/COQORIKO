@@ -8,7 +8,7 @@ La chaîne complète **URL découverte → exploration → extraction → nettoy
 indexation → recherche → classement → affichage** fonctionne. Elle est couverte par des tests
 automatisés sur SQLite et sur PostgreSQL, et elle a produit un **premier index réel de 1 088 pages**
 publiques françaises (fr.wikipedia.org, insee.fr, culture.gouv.fr), seuls sites que l'environnement
-de développement autorisait. Ce premier contact avec le web réel a révélé **quatorze défauts** invisibles
+de développement autorisait. Ce premier contact avec le web réel a révélé **dix-sept défauts** invisibles
 sur le corpus de test ; tous sont corrigés et couverts par un test (§ 5 bis).
 
 ## 2. Fonctionnalités opérationnelles (testées)
@@ -45,8 +45,8 @@ sur le corpus de test ; tous sont corrigés et couverts par un test (§ 5 bis).
 
 | Suite | Résultat |
 |---|---|
-| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy, migrations) | **84/84 réussis** |
-| Même suite sur **PostgreSQL 16** | **84/84 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
+| `pytest` sur SQLite (unitaires, pipeline complet, API, IA, pertinence, proxy, migrations) | **88/88 réussis** |
+| Même suite sur **PostgreSQL 16** | **88/88 réussis** (après correction d'un bug réel : `%` littéral dans le SQL) |
 | Test navigateur Playwright (`frontend/tests/e2e.mjs`) | **10/10 étapes** dont « aucune requête vers un hôte tiers » |
 | Sauvegarde `pg_dump` → restauration dans une base vierge | 23 documents restaurés sur 23 |
 | Typage `vue-tsc` + build Vite | OK (JS principal 44 Ko gzip) |
@@ -87,6 +87,9 @@ arrêté, page devenue 404 retirée au recrawl, reprise après interruption, mé
 | 12 | Titre : « Seconde République (Espagne) » valait « République » | « république » ne plaçait pas l'article République en tête | Précision du titre (part du titre couverte par la requête) |
 | 13 | Paramètres d'affichage et moteur interne | `/actualites?limit=9`, `?limit=30`, `?limit=60` indexées en plus de `/actualites` ; page `/recherche?…` indexée | `limit`, `sort`, `per_page`… retirés des URL ; `/recherche?…` écartée |
 | 14 | `coqoriko remove` après changement de normalisation | Retirer `…?limit=30` supprimait `/actualites` (sa forme normalisée) | L'URL exacte est cherchée d'abord |
+| 15 | Plafond de pages par site mal compté | Les liens de menu, répétés sur chaque page, étaient recomptés ; les URL refusées par robots.txt ou redirigées consommaient le quota, et les liens découverts au-delà du plafond étaient perdus : « 25 pages par site » donnait 8 à 12 pages | URL nouvelles seules comptées ; places rendues (robots.txt, redirection, doublon, erreur, `noindex`) ; liens excédentaires gardés en réserve (4 × le plafond) |
+| 16 | Ordre d'exploration | Sur Wikipédia, le quota se remplissait de pages d'aide et de communauté (liens de menu en tête de page) | Liens de gabarit (menus, en-tête, pied, barre latérale) moins prioritaires que ceux du contenu : 3 → 15 articles sur 25 pages |
+| 17 | Autorité jamais recalculée avec le robot intégré (`serve --with-crawler`) | Pages explorées par le serveur à autorité nulle | Recalcul toutes les 5 minutes si l'index a changé |
 
 ## 6. Performances mesurées
 Voir [BENCHMARK.md](BENCHMARK.md).
@@ -145,8 +148,10 @@ composants sont open source. Le premier coût réel sera l'hébergement (≈ 20 
 voir DEPLOYMENT) — **à décider par le porteur du projet**.
 
 ## 11. Prochaines étapes recommandées
+0. **Essai gratuit par le porteur** (`python essai.py`, voir [ESSAI_LOCAL.md](ESSAI_LOCAL.md)) : explorer
+   ses sites de référence, noter les résultats, transmettre le rapport d'avis pour correction.
 1. **Décision du porteur** : choisir un hébergeur (français de préférence) et un nom de domaine — premiers coûts.
-2. Crawl de 100 000 pages francophones sur ce serveur, puis mesure réelle (volume, débit, latence) ; optimisation du stockage des liens au préalable.
+2. Crawl de 100 000 pages francophones sur ce serveur, puis mesure réelle (volume, débit, latence).
 3. Jeu de jugements de pertinence réel (≥ 200 requêtes) et benchmark comparatif publié avec sa méthode.
 4. Racinisation Snowball + recherche hybride lexicale/sémantique locale.
 5. Validation juridique des pages légales ; choix de la licence du code.

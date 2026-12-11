@@ -1,0 +1,81 @@
+# Essayer COQORIKO gratuitement sur son ordinateur
+
+Ce guide permet de faire tourner COQORIKO **sur votre propre ordinateur**, sans serveur, sans nom de
+domaine et sans abonnement, puis de noter les résultats pour signaler ce qui ne va pas.
+
+> COQORIKO n'est alors visible que par vous (adresse `127.0.0.1`, inaccessible depuis Internet).
+> Le robot explore les sites que vous choisissez, en respectant leurs règles (robots.txt) et en
+> attendant au moins une seconde entre deux pages d'un même site.
+
+## 1. Prérequis (gratuits, à installer une seule fois)
+
+| Logiciel | Version | Où le trouver |
+|---|---|---|
+| Python | 3.11 ou plus récent | <https://www.python.org/downloads/> — sous Windows, cochez « Add python.exe to PATH » |
+| Node.js | 20 ou plus récent (version « LTS ») | <https://nodejs.org/> |
+| Le code de COQORIKO | — | bouton « Code » → « Download ZIP » sur GitHub, puis décompresser |
+
+Place nécessaire : environ 1 Go pour les logiciels, et environ 130 Ko par page explorée
+(3 600 pages, réglage par défaut : environ 500 Mo).
+
+## 2. Lancer l'essai
+
+Ouvrez un terminal **dans le dossier de COQORIKO** (Windows : clic droit dans le dossier →
+« Ouvrir dans le terminal » ; macOS : Terminal, puis `cd` suivi du dossier glissé dans la fenêtre).
+
+```
+python essai.py          (Windows : py essai.py)
+```
+
+Au premier lancement, le script installe ce qu'il faut **dans le dossier du projet uniquement**
+(quelques minutes), construit l'interface, puis :
+
+1. commence l'exploration des sites listés dans `essai/sites.txt` (300 pages au plus par site) ;
+2. ouvre COQORIKO dans votre navigateur (<http://127.0.0.1:8080/>).
+
+Les premiers résultats apparaissent après une minute environ ; l'index s'enrichit ensuite au fil de
+l'exploration (comptez 10 à 30 minutes pour le réglage par défaut, selon votre connexion et les
+sites qui acceptent les robots). **Pour arrêter : Ctrl+C** dans le terminal.
+Au lancement suivant, l'exploration reprend où elle s'était arrêtée.
+
+Options utiles :
+
+| Commande | Effet |
+|---|---|
+| `python essai.py --pages-par-site 100` | Essai plus court |
+| `python essai.py --pages-par-site 1000` | Index plus riche (les pages déjà vues sont conservées) |
+| `python essai.py --sans-exploration` | Relancer le moteur sans explorer |
+| `python essai.py --port 8090` | Si le port 8080 est déjà pris |
+
+## 3. Choisir les sites
+
+Modifiez `essai/sites.txt` avec un éditeur de texte : **une adresse par ligne**, les lignes qui
+commencent par `#` sont ignorées. Un site qui refuse les robots ne sera simplement pas exploré.
+Pour repartir de zéro, supprimez le dossier `data/essai`.
+
+## 4. Noter les résultats
+
+Le mode essai ajoute sous chaque résultat : **Bon · Moyen · KO**, avec un commentaire facultatif
+(« hors sujet », « page vide », « doublon », « devrait être premier »…). Au-dessus des résultats :
+
+- **« Une page aurait dû apparaître ? »** : collez l'adresse de la page que vous attendiez ;
+- **Télécharger** : le *rapport lisible* (`.md`, à lire ou à transmettre) et le *jeu de jugements*
+  (`.json`, mesurable avec `coqoriko bench --qrels fichier.json`).
+
+Vos avis restent dans `data/essai` sur votre ordinateur ; rien n'est envoyé ailleurs. Pour faire
+corriger ce qui vous semble KO, **transmettez le rapport `.md`** (et si possible le `.json`) : chaque
+avis indique la requête, le rang, l'adresse et votre commentaire, ce qui suffit à reproduire le cas.
+
+Conseils pour des avis utiles :
+- notez au moins les 5 premiers résultats d'une requête, pas seulement le mauvais ;
+- privilégiez les requêtes que vous feriez vraiment, avec vos mots ;
+- une requête sans bonne réponse : indiquez la page attendue si vous la connaissez.
+
+## 5. Limites de l'essai à connaître
+
+- L'index ne contient que les sites que vous avez fait explorer : une requête hors de ces sites ne
+  peut rien trouver. Ce n'est pas un défaut du classement.
+- La console d'administration (`/console`) demande un compte avec double authentification ; elle
+  n'est pas nécessaire pour l'essai.
+- Testé sous Linux. Le script est écrit pour Windows et macOS mais n'y a **pas encore été essayé** :
+  signalez tout message d'erreur (copie du terminal).

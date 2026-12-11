@@ -1,0 +1,19 @@
+# Sites explorés par « coqoriko essai » — une adresse par ligne, les lignes en # sont ignorées.
+# Le robot respecte robots.txt et attend au moins 1 seconde entre deux pages d'un même site.
+# N'ajoutez que des sites publics ; un site qui refuse les robots ne sera simplement pas exploré.
+#
+# Encyclopédie
+fr.wikipedia.org
+# Administration et statistiques publiques
+www.service-public.fr
+www.vie-publique.fr
+www.insee.fr
+www.culture.gouv.fr
+www.economie.gouv.fr
+www.education.gouv.fr
+www.data.gouv.fr
+# Culture, savoirs, environnement
+www.bnf.fr
+www.cnrs.fr
+www.ademe.fr
+www.meteofrance.com

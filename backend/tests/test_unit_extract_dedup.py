@@ -96,3 +96,13 @@ def test_site_chrome_links_are_not_a_link_farm():
     assert spam_site == 0.0
     _, spam_farm, sig = assess("Liens", "", text, "https://ferme.example/p", 120, 0, 1, False, "fr", 120)
     assert spam_farm >= 0.25 and sig["densite_liens_externes"] > 0.5
+
+
+def test_links_flag_template_navigation():
+    html = """<html><body><header><a href="/aide">Aide</a></header>
+      <div class="sidebar"><a href="/portail">Portail</a></div>
+      <main><p>Voir <a href="/article-a">l'article A</a>.</p><nav><a href="/sommaire">Sommaire</a></nav></main>
+      <div id="content"><a href="/article-b">B</a></div><footer><a href="/mentions">Mentions</a></footer></body></html>"""
+    ex = extract(html, "https://ex.fr/page")
+    nav = {l.url.rsplit("/", 1)[1]: l.nav for l in ex.links}
+    assert nav == {"aide": True, "portail": True, "article-a": False, "sommaire": True, "article-b": False, "mentions": True}

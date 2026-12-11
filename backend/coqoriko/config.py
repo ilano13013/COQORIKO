@@ -61,6 +61,7 @@ def _float(name: str, default: float) -> float:
 @dataclass
 class Settings:
     env: str = "dev"  # dev | test | prod
+    feedback_enabled: bool = False  # mode essai : notation des résultats (à n'activer qu'en local)
     data_dir: Path = REPO_DIR / "data"
     db_url: str = ""
     secret_key: str = ""
@@ -127,6 +128,7 @@ def load_settings() -> Settings:
             raise RuntimeError("COQORIKO_SECRET_KEY doit être défini en production.")
         s.secret_key = secrets.token_hex(32)  # éphémère en dev/test
     s.public_base_url = _env("PUBLIC_BASE_URL", s.public_base_url) or s.public_base_url
+    s.feedback_enabled = _bool("FEEDBACK", False)
     s.index_engine = _env("INDEX_ENGINE", "native") or "native"
     s.meili_url = _env("MEILI_URL", s.meili_url) or s.meili_url
     s.meili_key = _env("MEILI_KEY", "") or ""

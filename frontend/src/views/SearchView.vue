@@ -7,6 +7,9 @@ import AppsMenu from '@/components/AppsMenu.vue'
 import Icon from '@/components/Icon.vue'
 import ReportDialog from '@/components/ReportDialog.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
+import TrialBar from '@/components/TrialBar.vue'
+import TrialRate from '@/components/TrialRate.vue'
+import { fetchAvis, loadTrial, trial, type Avis } from '@/lib/trial'
 import { api, ApiError, displayUrl, formatDate, type ImageResult, type SearchResponse, type VideoResult, type WebResult } from '@/lib/api'
 import { prefs, toggleTheme } from '@/lib/prefs'
 import { t } from '@/lib/i18n'
@@ -19,6 +22,11 @@ const loading = ref(false)
 const error = ref('')
 const reportUrl = ref<string | null>(null)
 const failedIcons = ref<Set<string>>(new Set())
+const avis = ref<Avis[]>([])
+const avisByUrl = computed(() => new Map(avis.value.filter((a) => a.kind === 'result').map((a) => [a.url, a])))
+async function loadAvis() {
+  avis.value = trial.value && q.value ? await fetchAvis(q.value).catch(() => []) : []
+}
 
 type Tab = { key: string; label: () => string; type: string | null; ready: boolean; beta?: boolean }
 const tabs: Tab[] = [
@@ -56,6 +64,8 @@ async function load() {
     loading.value = false
     window.scrollTo({ top: 0 })
   }
+  await loadTrial()
+  await loadAvis()
 }
 watch(() => route.fullPath, load, { immediate: true })
 
@@ -132,8 +142,10 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
           </ul>
         </div>
 
+        <TrialBar v-if="trial && vertical === 'web'" :query="q" :avis="avis" @changed="loadAvis" />
+
         <ol v-if="web.length" class="results" :start="(data.page - 1) * data.per_page + 1">
-          <li v-for="r in web" :key="r.id" class="res">
+          <li v-for="(r, idx) in web" :key="r.id" class="res">
             <div class="src">
               <img v-if="!failedIcons.has(r.domain)" class="fav" :src="`/api/favicon/${encodeURIComponent(r.domain)}`" alt="" width="26" height="26" loading="lazy"
                    @error="failedIcons.add(r.domain)" @load="($event.target as HTMLImageElement).naturalWidth === 0 && failedIcons.add(r.domain)" />
@@ -150,6 +162,7 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
               <template v-for="(s, i) in r.snippet_segments" :key="i"><b v-if="s.h">{{ s.t }}</b><template v-else>{{ s.t }}</template></template>
               <span v-if="!r.snippet_segments.length" class="muted">Aucun extrait disponible (directive du site).</span>
             </p>
+            <TrialRate v-if="trial" :query="q" :url="r.url" :rank="(data.page - 1) * data.per_page + idx + 1" :current="avisByUrl.get(r.url)" />
           </li>
         </ol>
 

@@ -25,6 +25,29 @@ _BOILERPLATE_WORDS = {"nav", "navbar", "navigation", "menu", "footer", "sidebar"
                       "modal", "related", "comment", "comments"}
 
 
+def _in_template(a, memo: dict) -> bool:
+    """Vrai si le lien est dans un menu, un en-tête, un pied de page ou une barre latérale (hors <main>/<article>)."""
+    chain = []
+    el = a.getparent()
+    verdict = False
+    while el is not None:
+        if el in memo:
+            verdict = memo[el]
+            break
+        chain.append(el)
+        tag = el.tag.lower() if isinstance(el.tag, str) else ""
+        if tag in ("main", "article", "body"):
+            verdict = False
+            break
+        if tag in ("nav", "header", "footer", "aside") or _is_boilerplate_hint(el):
+            verdict = True
+            break
+        el = el.getparent()
+    for e in chain:
+        memo[e] = verdict
+    return verdict
+
+
 def _is_boilerplate_hint(el) -> bool:
     """Indices de gabarit dans id/role/class. Les modificateurs BEM sont ignorés :
     « fr-breadcrumb__list » → gabarit ; « full-layout--no-banner » (modificateur) → non."""
@@ -55,6 +78,7 @@ class Link:
     url: str
     anchor: str
     nofollow: bool
+    nav: bool = False  # lien de gabarit (menu, en-tête, pied de page, barre latérale)
 
 
 @dataclass
@@ -274,6 +298,7 @@ def extract(html: str | bytes, url: str, headers_robots: str = "", bot_token: st
 
     # Liens (avant suppression du gabarit : les menus contiennent des liens utiles)
     seen = set()
+    memo: dict = {}
     if not ex.nofollow:
         for a in doc.iter("a"):
             href = a.get("href")
@@ -284,7 +309,8 @@ def extract(html: str | bytes, url: str, headers_robots: str = "", bot_token: st
                 continue
             seen.add(u)
             rel = (a.get("rel") or "").lower()
-            ex.links.append(Link(u, _clean_inline(a.text_content(), 200), "nofollow" in rel or "ugc" in rel or "sponsored" in rel))
+            ex.links.append(Link(u, _clean_inline(a.text_content(), 200), "nofollow" in rel or "ugc" in rel or "sponsored" in rel,
+                                 _in_template(a, memo)))
             if len(ex.links) >= MAX_LINKS:
                 break
 

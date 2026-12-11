@@ -16,6 +16,13 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
 
 - Migration 0002 : graphe de liens indexé par empreinte 64 bits de l'URL et tables `WITHOUT ROWID`
   (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
+- **Essai local gratuit** : `python essai.py` (Windows, macOS, Linux ; testé sous Linux) — installation dans
+  le dossier du projet, exploration des sites de `essai/sites.txt`, ouverture du navigateur.
+- **Mode essai** : notation Bon / Moyen / KO de chaque résultat, commentaire, page attendue ; export en rapport
+  lisible (.md) et en jeu de jugements (.json) ; export réservé à l'ordinateur local. `coqoriko essai`, `coqoriko avis`.
+- Robot : plafond par site compté sur les seules pages utiles, liens excédentaires gardés en réserve, liens de
+  contenu explorés avant ceux des menus ; autorité recalculée par le robot intégré au serveur.
+- `scripts/audit.sh` : failles connues des dépendances (pip-audit, npm audit).
 - Signal « précision du titre » (poids 0,5) ; atténuation de diversité 0,55 → 0,7.
 - Pluriels en -is (rois, lois, emplois, essais…) ramenés au singulier.
 - Robot : paramètres d'affichage (`limit`, `sort`, `per_page`…) retirés des URL ; pages du moteur interne d'un site écartées.

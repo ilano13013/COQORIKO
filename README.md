@@ -9,7 +9,7 @@ moteur tiers (ni Google, ni Bing, ni Yahoo, ni Brave, ni SerpAPI) : chaque résu
 page que COQORIKOBot a lui-même explorée, dans le respect de `robots.txt`.
 
 > **État : V1.1 — MVP fonctionnel, premier index réel de 1 088 pages.**
-> Le pipeline complet fonctionne de bout en bout, couvert par 84 tests automatisés (SQLite et
+> Le pipeline complet fonctionne de bout en bout, couvert par 88 tests automatisés (SQLite et
 > PostgreSQL) et un test navigateur. Il a exploré et indexé 1 088 pages publiques françaises
 > (fr.wikipedia.org, insee.fr, culture.gouv.fr) — un volume de démonstration, pas encore un moteur
 > généraliste. Bilan honnête : [`docs/RAPPORT_MVP.md`](docs/RAPPORT_MVP.md).
@@ -28,7 +28,17 @@ page que COQORIKOBot a lui-même explorée, dans le respect de `robots.txt`.
 | **Shield** : scrypt, TOTP (MFA), sessions HttpOnly/SameSite, CSRF, rôles, verrouillage, limitation de débit, CSP, audit | ✅ testé |
 | Maps, Shopping, Knowledge Graph, recherche sémantique vectorielle | ❌ non construits (annoncés « Bientôt ») |
 
-## Démarrage rapide
+## Essai gratuit sur votre ordinateur
+
+```bash
+python essai.py        # Windows : py essai.py — guide pas à pas : docs/ESSAI_LOCAL.md
+```
+
+Explore les sites listés dans `essai/sites.txt`, ouvre le moteur dans le navigateur et active le
+**mode essai** : chaque résultat se note Bon / Moyen / KO, avec commentaire ; les avis s'exportent
+en rapport lisible et en jeu de jugements mesurable (`bench --qrels`). Rien ne quitte l'ordinateur.
+
+## Démarrage rapide (développement)
 
 Prérequis : Python 3.11+, Node.js 20+. Optionnel : PostgreSQL 14+.
 
@@ -50,14 +60,17 @@ Commandes principales (`.venv/bin/python -m coqoriko <commande>`) :
 | `search "requête"` | recherche en ligne de commande |
 | `admin-create NOM --role admin` | crée un compte de console (affiche le secret TOTP) |
 | `bench [--qrels fichier]` | NDCG@10, MRR, P@5, P@10, rappel, latences |
+| `essai [--sites fichier] [--pages-par-site N]` | essai local avec notation des résultats |
+| `avis --dossier D` | exporte les avis du mode essai (.md et .json) |
 | `stats`, `remove URL`, `backup` | exploitation |
 
 ## Tests
 
 ```bash
-cd backend && ../.venv/bin/pytest -q                       # 84 tests (SQLite)
+cd backend && ../.venv/bin/pytest -q                       # 88 tests (SQLite)
 COQORIKO_TEST_DB_URL=postgresql://… ../.venv/bin/pytest -q # mêmes tests sur PostgreSQL
 cd frontend && npm run test:e2e                            # parcours navigateur (Playwright)
+scripts/audit.sh                                           # failles connues des dépendances (pip-audit, npm audit)
 ```
 
 Les tests explorent réellement deux **sites fictifs** servis localement
@@ -65,7 +78,7 @@ Les tests explorent réellement deux **sites fictifs** servis localement
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Feuille de route](docs/ROADMAP.md) ·
+[**Essai local**](docs/ESSAI_LOCAL.md) · [Architecture](docs/ARCHITECTURE.md) · [Feuille de route](docs/ROADMAP.md) ·
 [Dépendances](docs/DEPENDENCIES.md) · [Souveraineté](docs/SOVEREIGNTY.md) ·
 [Benchmark](docs/BENCHMARK.md) · [Déploiement](docs/DEPLOYMENT.md) ·
 [Confidentialité](docs/PRIVACY.md) · [Robot](docs/CRAWLER.md) · [Sécurité](SECURITY.md) ·

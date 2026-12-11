@@ -83,6 +83,95 @@ def cmd_serve(a):
     uvicorn.run(app, host=a.host, port=a.port, proxy_headers=False, server_header=False, log_level="info")
 
 
+def read_sites(path: str) -> list[str]:
+    """Une adresse par ligne ; lignes vides et commentaires (#) ignorés ; « exemple.fr » → https://exemple.fr/."""
+    from .bot.urls import normalize_url
+
+    out = []
+    for raw in open(path, encoding="utf-8"):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if "://" not in line:
+            line = "https://" + line
+        u = normalize_url(line)
+        if u and u not in out:
+            out.append(u)
+    return out
+
+
+def cmd_essai(a):
+    """Essai local : explore les sites choisis, ouvre le moteur et active la notation des résultats."""
+    import os
+    import threading
+    import webbrowser
+    from urllib.parse import urlsplit
+
+    from .config import REPO_DIR, get_settings
+
+    os.environ.setdefault("COQORIKO_DATA_DIR", str(REPO_DIR / "data" / "essai"))
+    os.environ["COQORIKO_FEEDBACK"] = "1"
+    get_settings.cache_clear()
+    sites = [] if a.sans_exploration else read_sites(a.sites)
+    if not a.sans_exploration and not sites:
+        raise SystemExit(f"Aucun site dans {a.sites} : ajoutez une adresse par ligne.")
+    s = get_settings()
+    s.crawl_only_domains = tuple(dict.fromkeys(urlsplit(u).hostname for u in sites))
+    s.crawl_max_pages_per_domain = a.pages_par_site
+    core = _core()
+    from .bot.crawler import set_crawler_state
+
+    if sites:
+        core.make_crawler().add_seeds(sites, 1.0)
+        set_crawler_state(core.db, "running")
+    n = core.db.scalar("SELECT COUNT(*) AS n FROM documents", default=0)
+    url = f"http://127.0.0.1:{a.port}/"
+    if sites:
+        crawl = (f"exploration en arrière-plan : {len(sites)} sites, {a.pages_par_site} pages max. par site, "
+                 "1 page par seconde et par site ; premiers résultats après une minute environ")
+    else:
+        crawl = "exploration désactivée (--sans-exploration)"
+    print(f"""
+COQORIKO — mode essai
+  Données       : {s.data_dir}
+  Pages indexées : {n} ({crawl})
+  Moteur        : {url}
+  Vos avis      : boutons Bon / Moyen / KO sous chaque résultat ; export : {url}api/feedback/export
+                  ou « coqoriko avis --dossier <dossier> »
+  Arrêter       : Ctrl+C (l'exploration reprendra où elle s'est arrêtée)
+""")
+    if not a.sans_navigateur:
+        threading.Timer(2.0, lambda: webbrowser.open(url)).start()
+    import uvicorn
+
+    from .api.app import create_app
+
+    app = create_app(core, with_crawler=bool(sites))
+    uvicorn.run(app, host="127.0.0.1", port=a.port, proxy_headers=False, server_header=False, log_level="warning")
+
+
+def cmd_avis(a):
+    """Exporte les avis du mode essai : rapport lisible (.md) et jeu de jugements (.json) pour « bench »."""
+    import os
+    from datetime import datetime
+
+    from .config import REPO_DIR, get_settings
+    from .feedback import export_markdown, export_qrels
+
+    os.environ.setdefault("COQORIKO_DATA_DIR", str(REPO_DIR / "data" / "essai"))
+    get_settings.cache_clear()
+    core = _core()
+    os.makedirs(a.dossier, exist_ok=True)
+    stamp = datetime.now().strftime("%Y-%m-%d")
+    md = os.path.join(a.dossier, f"coqoriko-avis-{stamp}.md")
+    js = os.path.join(a.dossier, f"coqoriko-avis-{stamp}.json")
+    with open(md, "w", encoding="utf-8") as f:
+        f.write(export_markdown(core.db))
+    with open(js, "w", encoding="utf-8") as f:
+        json.dump(export_qrels(core.db), f, ensure_ascii=False, indent=1)
+    print(f"Rapport : {md}\nJugements : {js}  (mesure : coqoriko bench --qrels {js})")
+
+
 def cmd_search(a):
     core = _core()
     res = core.search.search(a.query, per_page=a.n, explain=a.explain, record=False)
@@ -190,6 +279,17 @@ def main(argv=None):
     sp.add_argument("--port", type=int, default=8080)
     sp.add_argument("--with-crawler", action="store_true", help="exécuter le robot dans le même processus")
     sp.set_defaults(f=cmd_serve)
+    sp = sub.add_parser("essai", help="essai local : explorer des sites, ouvrir le moteur, noter les résultats")
+    sp.add_argument("--sites", default=str(Path(__file__).resolve().parents[2] / "essai" / "sites.txt"),
+                    help="fichier listant les sites à explorer (un par ligne)")
+    sp.add_argument("--pages-par-site", type=int, default=300)
+    sp.add_argument("--port", type=int, default=8080)
+    sp.add_argument("--sans-exploration", action="store_true", help="ne pas explorer, utiliser l'index existant")
+    sp.add_argument("--sans-navigateur", action="store_true", help="ne pas ouvrir le navigateur")
+    sp.set_defaults(f=cmd_essai)
+    sp = sub.add_parser("avis", help="exporter les avis du mode essai")
+    sp.add_argument("--dossier", default=".", help="dossier où écrire le rapport et le jeu de jugements")
+    sp.set_defaults(f=cmd_avis)
     sp = sub.add_parser("search", help="rechercher depuis le terminal")
     sp.add_argument("query")
     sp.add_argument("-n", type=int, default=10)

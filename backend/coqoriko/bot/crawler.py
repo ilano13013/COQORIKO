@@ -33,6 +33,11 @@ FAVICON_TYPES = ("image/x-icon", "image/vnd.microsoft.icon", "image/png", "image
 MAX_SITEMAP_URLS = 50_000
 
 
+# États d'une URL qui ne produisent pas de page indexée : ils ne comptent pas dans le plafond par domaine.
+NO_PAGE_STATUSES = ("robots", "blocked", "gone", "error", "redirect", "skipped", "duplicate", "canonicalized",
+                    "excluded")
+
+
 @dataclass
 class CrawlStats:
     fetched: int = 0
@@ -58,7 +63,8 @@ class Crawler:
         self.robots: dict[str, tuple[RobotsTxt, float]] = {}
         self.domain_next: dict[str, float] = {}
         self.domain_delay: dict[str, float] = {}
-        self.domain_pages: dict[str, int] = {}
+        self.domain_pages: dict[str, int] = {}  # pages utiles (ou à venir) par domaine : plafond
+        self.domain_queued: dict[str, int] = {}  # toutes les URL de pages en file : borne de la file
         self.excluded: set[str] = set()
         self._robots_locks: dict[str, asyncio.Lock] = {}
         self.stats = CrawlStats()
@@ -72,17 +78,31 @@ class Crawler:
 
     def _load_domain_state(self) -> None:
         self.excluded = {r["domain"] for r in self.db.query("SELECT domain FROM domains WHERE excluded = 1")}
-        self.domain_pages = {r["domain"]: r["n"] for r in
-                             self.db.query("SELECT domain, COUNT(*) AS n FROM frontier GROUP BY domain")}
+        not_counted = ",".join(f"'{x}'" for x in (*NO_PAGE_STATUSES, "waiting"))
+        self.domain_pages = {r["domain"]: r["n"] for r in self.db.query(
+            f"SELECT domain, COUNT(*) AS n FROM frontier WHERE kind = 'page' AND status NOT IN ({not_counted}) "
+            "AND NOT (status = 'done' AND last_error = 'noindex') GROUP BY domain")}
+        self.domain_queued = {r["domain"]: r["n"] for r in
+                              self.db.query("SELECT domain, COUNT(*) AS n FROM frontier WHERE kind = 'page' GROUP BY domain")}
+        # Plafond relevé depuis le dernier passage : les URL en réserve comblent la place libérée
+        for d in [r["domain"] for r in self.db.query("SELECT DISTINCT domain FROM frontier WHERE status = 'waiting'")]:
+            while self.domain_pages.get(d, 0) < self.s.crawl_max_pages_per_domain and self._promote_waiting(d):
+                pass
 
     def add_urls(self, items: list[tuple[str, float, int, str, str]]) -> int:
         """items : (url, priorité, profondeur, source, type). Renvoie le nombre d'URL nouvelles."""
         rows = []
         now = time.time()
-        for url, prio, depth, source, kind in items:
-            u = normalize_url(url)
-            if not u:
-                continue
+        normalized = [(normalize_url(url), prio, depth, source, kind) for url, prio, depth, source, kind in items]
+        cand = list({u for u, *_ in normalized if u})
+        known: set[str] = set()
+        for i in range(0, len(cand), 500):
+            chunk = cand[i:i + 500]
+            known |= {r["url"] for r in self.db.query(f"SELECT url FROM frontier WHERE url IN ({self.db.in_clause(chunk)})", chunk)}
+        for u, prio, depth, source, kind in normalized:
+            if not u or u in known:
+                continue  # déjà en file : ni réinsérée ni recomptée (les menus d'un site renvoient sans cesse aux mêmes pages)
+            known.add(u)
             d = domain_of(u)
             if d in self.excluded:
                 continue
@@ -96,17 +116,24 @@ class Crawler:
                 continue
             if depth > self.s.crawl_max_depth:
                 continue
-            if self.domain_pages.get(d, 0) >= self.s.crawl_max_pages_per_domain:
-                continue
-            self.domain_pages[d] = self.domain_pages.get(d, 0) + 1  # compté immédiatement : plafond tenu même par lot
-            rows.append((u, d, kind, max(0.0, min(1.0, prio)), depth, now, source))
+            status = "pending"
+            if kind == "page":
+                cap = self.s.crawl_max_pages_per_domain
+                if self.domain_queued.get(d, 0) >= 4 * cap:
+                    continue  # réserve pleine : la file reste bornée
+                if self.domain_pages.get(d, 0) >= cap:
+                    status = "waiting"  # en réserve : explorée si une place se libère (robots.txt, doublon, erreur…)
+                else:
+                    self.domain_pages[d] = self.domain_pages.get(d, 0) + 1  # compté immédiatement : plafond tenu par lot
+                self.domain_queued[d] = self.domain_queued.get(d, 0) + 1
+            rows.append((u, d, kind, max(0.0, min(1.0, prio)), depth, now, source, status))
         if not rows:
             return 0
         before = self.db.scalar("SELECT COUNT(*) AS n FROM frontier", default=0)
         self.db.executemany(
             "INSERT INTO frontier(url, domain, kind, status, priority, depth, next_fetch_at, discovered_at, source) "
-            "VALUES (?, ?, ?, 'pending', ?, ?, 0, ?, ?) ON CONFLICT(url) DO NOTHING",
-            [(u, d, k, p, dp, t, s) for (u, d, k, p, dp, t, s) in rows],
+            "VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?) ON CONFLICT(url) DO NOTHING",
+            [(u, d, k, st, p, dp, t, s) for (u, d, k, p, dp, t, s, st) in rows],
         )
         added = int(self.db.scalar("SELECT COUNT(*) AS n FROM frontier", default=0)) - int(before)
         for d in {r[1] for r in rows}:
@@ -158,6 +185,13 @@ class Crawler:
     def _finish(self, url: str, status: str, http_status: int | None, error: str | None = None,
                 next_fetch_at: float | None = None, changed: bool = False, attempts: int | None = None) -> None:
         now = time.time()
+        if status in NO_PAGE_STATUSES:
+            # Une URL qui ne donne pas de page (robots.txt, redirection, doublon, erreur…) rend sa place
+            # dans le plafond du domaine : « 300 pages par site » doit donner environ 300 pages.
+            prev = self.db.query_one("SELECT domain, kind, status FROM frontier WHERE url = ?", (url,))
+            if prev and prev["kind"] == "page" and prev["status"] not in (*NO_PAGE_STATUSES, "waiting"):
+                self.domain_pages[prev["domain"]] = max(0, self.domain_pages.get(prev["domain"], 0) - 1)
+                self._promote_waiting(prev["domain"])
         self.db.execute(
             "UPDATE frontier SET status = ?, last_status = ?, last_error = ?, last_fetched_at = ?, next_fetch_at = ?, "
             "fetch_count = fetch_count + 1, change_count = change_count + ?, attempts = COALESCE(?, attempts) WHERE url = ?",
@@ -165,6 +199,16 @@ class Crawler:
              1 if changed else 0, attempts, url),
         )
         self._inflight.discard(url)
+
+    def _promote_waiting(self, domain: str) -> bool:
+        """Fait passer la meilleure URL en réserve d'un domaine dans la file d'exploration."""
+        row = self.db.query_one("SELECT url FROM frontier WHERE domain = ? AND status = 'waiting' "
+                                "ORDER BY priority DESC, discovered_at ASC LIMIT 1", (domain,))
+        if not row:
+            return False
+        self.db.execute("UPDATE frontier SET status = 'pending', next_fetch_at = 0 WHERE url = ?", (row["url"],))
+        self.domain_pages[domain] = self.domain_pages.get(domain, 0) + 1
+        return True
 
     def _log(self, url: str, status: int | None, outcome: str, nbytes: int = 0, ms: int = 0, error: str | None = None):
         self.db.execute("INSERT INTO crawl_log(ts, url, status, outcome, bytes, ms, error) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -367,11 +411,18 @@ class Crawler:
         if final != url:
             if res.permanent_redirect and self.indexer.remove_url(url):
                 self.stats.removed += 1
+            prev = self.db.query_one("SELECT status FROM frontier WHERE url = ?", (final,))
             self.db.execute(
                 "INSERT INTO frontier(url, domain, kind, status, priority, depth, next_fetch_at, discovered_at, source) "
                 "VALUES (?, ?, 'page', 'inflight', ?, ?, 0, ?, 'redirect') ON CONFLICT(url) DO NOTHING",
                 (final, domain_of(final), row["priority"], row["depth"], now),
             )
+            if prev is None or prev["status"] in (*NO_PAGE_STATUSES, "waiting"):
+                # la page finale occupe une place du plafond (celle de l'URL redirigée est rendue plus bas)
+                d_final = domain_of(final)
+                self.domain_pages[d_final] = self.domain_pages.get(d_final, 0) + 1
+                if prev is not None:
+                    self.db.execute("UPDATE frontier SET status = 'inflight' WHERE url = ?", (final,))
         html = res.text()
         ex = await asyncio.to_thread(extract, html, final, res.headers.get("x-robots-tag", ""), self.agent_token,
                                      res.headers.get("content-language"))
@@ -384,7 +435,12 @@ class Crawler:
                 if l.nofollow:
                     continue
                 internal = domain_of(l.url) == src_dom
-                prio = max(0.05, row["priority"] - 0.1) if internal else 0.4
+                # Les liens du contenu passent avant ceux des menus : avec un plafond de pages par site, explorer
+                # d'abord les menus remplissait le quota de pages d'aide et de navigation.
+                if internal:
+                    prio = max(0.05, row["priority"] - (0.3 if l.nav else 0.05))
+                else:
+                    prio = 0.2 if l.nav else 0.4
                 items.append((l.url, prio, row["depth"] + 1, final, "page"))
             self.add_urls(items)
         # Favicon (une fois par domaine)
@@ -418,12 +474,20 @@ class Crawler:
                 outcome_status = "duplicate"
             self._log(url, 200, out.status, len(res.body), res.elapsed_ms, out.duplicate_of or out.detail or None)
         interval = self._recrawl_interval(row, changed, ex.category)
+        # « noindex » : la page reste revisitée (statut « done ») mais rend sa place dans le plafond du domaine
+        note = "noindex" if ex.noindex else None
+        was_noindex = bool(self.db.scalar("SELECT COUNT(*) AS n FROM frontier WHERE url = ? AND last_error = 'noindex'",
+                                          (final,), 0))
         if final != url:
-            self._finish(final, outcome_status, 200, next_fetch_at=now + interval, changed=changed)
+            self._finish(final, outcome_status, 200, note, next_fetch_at=now + interval, changed=changed)
             self._finish(url, "redirect", 301 if res.permanent_redirect else 302, f"-> {final}",
                          next_fetch_at=now + interval * 2)
         else:
-            self._finish(url, outcome_status, 200, next_fetch_at=now + interval, changed=changed)
+            self._finish(url, outcome_status, 200, note, next_fetch_at=now + interval, changed=changed)
+        if ex.noindex and not was_noindex and outcome_status == "done":
+            d_final = domain_of(final)
+            self.domain_pages[d_final] = max(0, self.domain_pages.get(d_final, 0) - 1)
+            self._promote_waiting(d_final)
 
     async def _maybe_favicon(self, page_url: str, declared: str | None) -> None:
         d = domain_of(page_url)
