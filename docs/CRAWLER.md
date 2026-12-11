@@ -44,13 +44,17 @@ En ligne de commande : `coqoriko crawl --seeds … [--max-pages N] [--duration S
 - `--only-domains hôte1 hôte2 …` (ou `COQORIKO_CRAWL_ONLY_DOMAINS`) : seules ces hôtes entrent en file —
   utile pour un corpus thématique ou un réseau à liste blanche.
 - `--max-per-domain N` (ou `COQORIKO_CRAWL_MAX_PAGES_PER_DOMAIN`) : plafond de pages par hôte, tenu
-  même lorsqu'un seul sitemap annonce des dizaines de milliers d'URL.
+  même lorsqu'un seul sitemap annonce des dizaines de milliers d'URL. Seules les pages utiles le
+  consomment : une URL refusée (robots.txt, erreur, redirection, doublon, page `noindex`…) rend sa
+  place. Les liens qui dépassent le plafond attendent en réserve (`waiting`, au plus 4 × le plafond)
+  et sont repris dès qu'une place se libère ou que le plafond est relevé. Les liens du contenu
+  passent avant ceux des menus et pieds de page.
 - `COQORIKO_CRAWL_PROXY=http://hôte:port` (+ `COQORIKO_CRAWL_CA_BUNDLE` pour un proxy qui
   réinspecte le TLS) : toutes les requêtes passent par ce proxy. La résolution DNS des sites est
   alors faite par le proxy, qui **doit** lui-même refuser les destinations privées ; COQORIKO
   continue de refuser les IP littérales non publiques et les noms internes.
 
 ## Statuts de la file (`frontier`)
-`pending`, `inflight`, `done`, `error`, `gone` (404/410/noindex), `robots`, `blocked`,
+`pending`, `waiting` (réserve au-delà du plafond), `inflight`, `done`, `error`, `gone` (404/410/noindex), `robots`, `blocked`,
 `canonicalized`, `redirect`, `duplicate`, `skipped`, `excluded`. Après une interruption, les URL
 `inflight` repassent en `pending` au démarrage suivant.
