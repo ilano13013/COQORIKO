@@ -111,6 +111,13 @@ Conseils pour des avis utiles :
 - privilégiez les requêtes que vous feriez vraiment, avec vos mots ;
 - une requête sans bonne réponse : indiquez la page attendue si vous la connaissez.
 
+## 4 bis. Essayer le « moteur pour votre site »
+
+Pendant que `essai.bat` tourne (laissez sa fenêtre ouverte), double-cliquez sur **`essai-site.bat`**.
+Il crée un espace de démonstration limité au site le plus indexé et ouvre sa page de résultats.
+Pour un autre site : `essai-site.bat --domaine www.insee.fr` (dans une invite de commandes ouverte dans
+le dossier). Sur Linux ou macOS : `.venv/bin/python -m coqoriko espace demo --essai`.
+
 ## 5. Limites de l'essai à connaître
 
 - L'index ne contient que les sites que vous avez fait explorer : une requête hors de ces sites ne

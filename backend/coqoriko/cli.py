@@ -337,12 +337,58 @@ def _espace_print(core, esp, code: bool = False) -> None:
         print(_espace_code(core, esp))
 
 
+def _espace_demo(core, a) -> None:
+    """Essai local : crée (ou reprend) un espace sur un site déjà indexé et ouvre sa page de résultats."""
+    import urllib.request
+    import webbrowser
+
+    from .espaces import domain_sql, normalize_host
+
+    sv = core.espaces
+    if a.domaine:
+        host = normalize_host(a.domaine[0])
+    else:
+        row = core.db.query_one("SELECT domain, COUNT(*) AS n FROM documents WHERE indexed_at IS NOT NULL "
+                                "GROUP BY domain ORDER BY n DESC LIMIT 1")
+        if not row:
+            sys.exit("L'index est vide : lancez d'abord essai.bat et laissez-le explorer quelques minutes.")
+        host = normalize_host(row["domain"])
+    esp = next((e for e in sv.list() if e.domaines == (host,)), None)
+    if esp is None:
+        esp = sv.create(a.nom or f"Démo — {host}", [host], None, a.couleur or "#002395")
+        print(f"Espace de démonstration créé pour {host}.")
+    cond, params = domain_sql(esp.domaines)
+    n = core.db.scalar(f"SELECT COUNT(*) AS n FROM documents WHERE indexed_at IS NOT NULL AND {cond}", params, default=0)
+    base = core.settings.public_base_url.rstrip("/")
+    url = f"{base}/site/{esp.cle}"
+    print(f"Espace « {esp.nom} » : recherche limitée à {host} ({n} pages indexées).")
+    print(f"Page de résultats hébergée : {url}")
+    print("Code du widget pour un vrai site :")
+    print(_espace_code(core, esp).split("\n", 1)[1].rsplit("\n", 1)[0])
+    try:
+        urllib.request.urlopen(f"{base}/api/health", timeout=3)
+    except Exception:
+        print("\nLe moteur ne répond pas : lancez essai.bat dans une autre fenêtre, laissez-la ouverte,")
+        print(f"puis ouvrez {url} dans votre navigateur.")
+        return
+    if not a.sans_navigateur:
+        webbrowser.open(url)
+
+
 def cmd_espace(a):
+    import os
+
+    from .config import REPO_DIR
     from .espaces import EspaceInvalide, seed_urls
 
+    if a.essai:  # même base que « coqoriko essai »
+        os.environ.setdefault("COQORIKO_DATA_DIR", str(REPO_DIR / "data" / "essai"))
     core = _core()
     sv = core.espaces
     try:
+        if a.action == "demo":
+            _espace_demo(core, a)
+            return
         if a.action == "creer":
             if not a.nom or not a.domaine:
                 sys.exit("Indiquez --nom et au moins un --domaine.")
@@ -471,7 +517,7 @@ def main(argv=None):
     sp.add_argument("--block", action="store_true", help="empêcher sa réindexation")
     sp.set_defaults(f=cmd_remove)
     sp = sub.add_parser("espace", help="moteur pour votre site : espaces clients (recherche limitée à leurs domaines)")
-    sp.add_argument("action", choices=["creer", "liste", "voir", "modifier", "supprimer", "explorer"])
+    sp.add_argument("action", choices=["creer", "liste", "voir", "modifier", "supprimer", "explorer", "demo"])
     sp.add_argument("espace", nargs="?", help="numéro ou clé de l'espace (sauf creer et liste)")
     sp.add_argument("--nom")
     sp.add_argument("--domaine", action="append", help="domaine du client (répétable), ex. mairie-exemple.fr")
@@ -485,6 +531,8 @@ def main(argv=None):
     sp.add_argument("--import-cc", type=int, default=0, metavar="N",
                     help="explorer : importer aussi jusqu'à N pages par domaine depuis Common Crawl")
     sp.add_argument("--langue", default="toutes", help="explorer --import-cc : fra ou toutes (défaut)")
+    sp.add_argument("--essai", action="store_true", help="utiliser la base de l'essai local (data/essai)")
+    sp.add_argument("--sans-navigateur", action="store_true", help="demo : ne pas ouvrir le navigateur")
     sp.set_defaults(f=cmd_espace)
     sp = sub.add_parser("backup", help="sauvegarde de la base (SQLite)")
     sp.add_argument("--dest")
