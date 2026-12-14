@@ -16,6 +16,10 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
 
 - Migration 0002 : graphe de liens indexé par empreinte 64 bits de l'URL et tables `WITHOUT ROWID`
   (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
+- **Import FineWeb-2** (`coqoriko importer --fineweb N`, `essai --import-fineweb N`) : pages françaises tirées
+  au hasard dans les 360 millions du jeu, par paquets de 100 (service public de Hugging Face, rien à télécharger
+  en bloc) ; filtres année, longueur, fiabilité de la langue, un site par paquet ; titre reconstruit depuis
+  l'adresse avec les accents du texte ; robots.txt actuel vérifié. Mention ODC-By dans « Indépendance ».
 - **Import Common Crawl** (`coqoriko importer`, `essai --import-cc N`) : pages déjà archivées par l'archive
   publique du web, lues par requêtes partielles sur les fichiers publics (index trié parcouru par dichotomie,
   sans dépendre du serveur d'index souvent saturé), puis traitées comme une exploration : robots.txt actuel

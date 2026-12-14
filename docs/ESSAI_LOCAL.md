@@ -51,6 +51,7 @@ Options utiles :
 | `python essai.py --pages-par-site 100` | Essai plus court |
 | `python essai.py --pages-par-site 1000` | Index plus riche (les pages déjà vues sont conservées) |
 | `python essai.py --import-cc 500` (Windows : `essai.bat --import-cc 500`) | Avant de démarrer, importe jusqu'à 500 pages par site depuis Common Crawl : en quelques minutes au lieu de plusieurs heures (environ 65 Mo par site) |
+| `python essai.py --import-fineweb 5000` | Importe 5 000 pages françaises tirées au hasard dans FineWeb-2 (tous sujets ; environ 300 Mo, 15 à 40 minutes) |
 | `python essai.py --sans-exploration` | Relancer le moteur sans explorer |
 | `python essai.py --port 8090` | Si le port 8080 est déjà pris |
 
@@ -63,6 +64,11 @@ Options utiles :
   requêtes partielles) au lieu d'attendre son robot (une page par seconde et par site). Chaque page passe par
   le même traitement que l'exploration : le robots.txt *actuel* du site est vérifié en direct, les pages
   `noindex` sont écartées. Les pages importées occupent de la place sur le disque (environ 130 Ko par page).
+- **FineWeb-2** (<https://huggingface.co/datasets/HuggingFaceFW/fineweb-2>) rassemble 360 millions de pages
+  web en français, tirées de Common Crawl et nettoyées (licence ODC-By 1.0). Avec `--import-fineweb N`,
+  COQORIKO tire N pages au hasard (collectées depuis 2022) : utile pour couvrir tous les sujets, mais ce sont
+  des pages isolées de sites très divers, sans titre d'origine (il est déduit de l'adresse ou du texte). Le
+  robots.txt actuel de chaque site est vérifié : une page refusée n'est pas indexée.
 
 ## 3. Choisir les sites
 

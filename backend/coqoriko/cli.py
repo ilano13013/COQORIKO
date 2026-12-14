@@ -120,11 +120,36 @@ def _import_cc(core, sites: list[str], pages: int, crawl: str | None, lang: str 
     print(f"Import terminé : {total} pages ajoutées à l'index.")
 
 
+def _import_fineweb(core, pages: int, since: int) -> None:
+    from .rank.authority import compute_authority
+    from .sources.cc_import import import_fineweb
+
+    print("Import depuis FineWeb-2 (pages web françaises, licence ODC-By 1.0, à partir de Common Crawl).")
+    only = core.settings.crawl_only_domains
+    core.settings.crawl_only_domains = ()  # pages de sites très divers : le filtre de l'essai ne s'applique pas
+    try:
+        n = asyncio.run(import_fineweb(core, pages, since))["indexees"]
+    except Exception as e:
+        print(f"Import FineWeb-2 impossible ({e}).")
+        n = 0
+    finally:
+        core.settings.crawl_only_domains = only
+    if n:
+        print("Calcul de l'autorité :", compute_authority(core.db))
+        core.lang.refresh(force=True)
+    print(f"Import terminé : {n} pages ajoutées à l'index.")
+
+
 def cmd_importer(a):
     sites = list(a.site or []) + (read_sites(a.fichier) if a.fichier else [])
-    if not sites:
-        raise SystemExit("Indiquez au moins un site (--site www.exemple.fr) ou un fichier (--fichier essai/sites.txt).")
-    _import_cc(_core(), sites, a.pages, a.archive, None if a.langue == "toutes" else a.langue, a.sous_domaines)
+    if not sites and not a.fineweb:
+        raise SystemExit("Indiquez un site (--site www.exemple.fr), un fichier (--fichier essai/sites.txt) "
+                         "ou un nombre de pages FineWeb-2 (--fineweb 5000).")
+    core = _core()
+    if sites:
+        _import_cc(core, sites, a.pages, a.archive, None if a.langue == "toutes" else a.langue, a.sous_domaines)
+    if a.fineweb:
+        _import_fineweb(core, a.fineweb, a.depuis)
 
 
 def cmd_essai(a):
@@ -150,6 +175,9 @@ def cmd_essai(a):
 
     if sites and a.import_cc:
         _import_cc(core, sites, a.import_cc, None, "fra", False)
+        s.crawl_max_pages_per_domain = a.pages_par_site
+    if a.import_fineweb:
+        _import_fineweb(core, a.import_fineweb, 2022)
         s.crawl_max_pages_per_domain = a.pages_par_site
     if sites:
         core.make_crawler().add_seeds(sites, 1.0)
@@ -318,6 +346,8 @@ def main(argv=None):
     sp.add_argument("--sans-navigateur", action="store_true", help="ne pas ouvrir le navigateur")
     sp.add_argument("--import-cc", type=int, default=0, metavar="N",
                     help="importer d'abord jusqu'à N pages par site depuis Common Crawl (rapide ; environ 130 Ko par page)")
+    sp.add_argument("--import-fineweb", type=int, default=0, metavar="N",
+                    help="importer d'abord N pages françaises tirées au hasard dans FineWeb-2 (environ 60 Ko par page)")
     sp.set_defaults(f=cmd_essai)
     sp = sub.add_parser("importer", help="importer des pages archivées par Common Crawl (archive publique du web)")
     sp.add_argument("--site", action="append", help="site à importer (répétable), ex. www.service-public.gouv.fr")
@@ -326,6 +356,8 @@ def main(argv=None):
     sp.add_argument("--langue", default="fra", help="code ISO 639-3 (fra) ou « toutes »")
     sp.add_argument("--sous-domaines", action="store_true", help="inclure les sous-domaines du site")
     sp.add_argument("--archive", help="collection Common Crawl (défaut : la plus récente), ex. CC-MAIN-2026-47")
+    sp.add_argument("--fineweb", type=int, default=0, metavar="N", help="importer N pages françaises de FineWeb-2 (tirage au hasard)")
+    sp.add_argument("--depuis", type=int, default=2022, help="FineWeb-2 : année de collecte minimale (défaut 2022)")
     sp.set_defaults(f=cmd_importer)
     sp = sub.add_parser("avis", help="exporter les avis du mode essai")
     sp.add_argument("--dossier", default=".", help="dossier où écrire le rapport et le jeu de jugements")

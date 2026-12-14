@@ -62,6 +62,7 @@ ni de CDN. Trafic sortant : COQORIKOBot vers les sites explorés, et une source 
 |---|---|---|---|---|
 | API publique de Wikipédia (Wikimédia) | articles et fiche en complément de l'index ; « À la une » de l'accueil | fondation à but non lucratif (États-Unis), contenus CC BY-SA 4.0 | gratuit | désactivable (`COQORIKO_WIKIPEDIA=0`) ; import des fichiers publics de Wikipédia dans l'index |
 | Archive Common Crawl (fichiers publics de data.commoncrawl.org) | import facultatif de pages déjà archivées (`coqoriko importer`) | fondation à but non lucratif (États-Unis), fichiers servis par Amazon S3/CloudFront | gratuit | robot COQORIKO (exploration directe) |
+| FineWeb-2 (Hugging Face, `fra_Latn`), via datasets-server.huggingface.co | import facultatif de pages françaises tirées au hasard (`coqoriko importer --fineweb N`) | entreprise (États-Unis / France), données ODC-By 1.0 issues de Common Crawl — mention de source obligatoire | gratuit | Common Crawl, robot COQORIKO |
 
 Les appels partent du serveur (jamais du navigateur), avec un User-Agent identifiable
 (`COQORIKO_WIKIPEDIA_CONTACT` pour y ajouter une adresse de contact, comme le demandent les règles de Wikimédia).

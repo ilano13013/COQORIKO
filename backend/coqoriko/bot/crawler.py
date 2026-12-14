@@ -70,6 +70,7 @@ class Crawler:
         self.stats = CrawlStats()
         self._inflight: set[str] = set()
         self._busy_domains: set[str] = set()  # une seule requête en cours par hôte
+        self.discover_sitemaps = True  # désactivé pour un import de pages isolées (pas d'exploration des sites entiers)
 
     # -- frontière ------------------------------------------------------------
     def recover(self) -> int:
@@ -265,7 +266,7 @@ class Crawler:
             self._log(robots_url, status, "robots", len(res.body), res.elapsed_ms, res.error)
             # découverte des sitemaps
             sitemaps = [normalize_url(sm, robots_url) for sm in rb.sitemaps] or [f"{scheme}://{d}/sitemap.xml"]
-            if not (row and row["robots_fetched_at"]):
+            if self.discover_sitemaps and not (row and row["robots_fetched_at"]):
                 self.add_urls([(sm, 0.95, 0, "robots.txt", "sitemap") for sm in sitemaps[:20] if sm])
             return rb
 

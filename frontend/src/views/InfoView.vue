@@ -55,6 +55,13 @@ const ua = `Mozilla/5.0 (compatible; ${brand.botName}/${brand.botVersion}; +http
           <p>Des logiciels libres pouvant être exécutés de façon autonome (Python, PostgreSQL, Vue.js…). Chaque dépendance
             est inventoriée avec son pays d'origine, sa licence, sa gouvernance et ses possibilités de remplacement dans
             notre registre des dépendances (fichier <code>docs/DEPENDENCIES.md</code> du projet).</p>
+          <h2>Sources de pages</h2>
+          <p>L'index est constitué par le robot COQORIKOBot, qui respecte robots.txt. Il peut être complété par des pages
+            déjà collectées par des projets ouverts, toujours vérifiées contre le robots.txt actuel du site :
+            l'archive publique <a href="https://commoncrawl.org" rel="noopener noreferrer">Common Crawl</a>, et le jeu de
+            données <a href="https://huggingface.co/datasets/HuggingFaceFW/fineweb-2" rel="noopener noreferrer">FineWeb-2</a>
+            (Hugging Face, licence <a href="https://opendatacommons.org/licenses/by/1-0/" rel="noopener noreferrer license">ODC-By 1.0</a>),
+            lui-même issu de Common Crawl. Les articles de Wikipédia (CC BY-SA 4.0) sont interrogés en direct.</p>
           <h2>Ce que nous ne prétendons pas</h2>
           <p>Une souveraineté matérielle absolue n'existe pas : les serveurs, processeurs et systèmes d'exploitation
             reposent sur des chaînes industrielles mondiales. Notre engagement porte sur l'indépendance opérationnelle :
