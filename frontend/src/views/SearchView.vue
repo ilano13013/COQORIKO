@@ -9,6 +9,8 @@ import ReportDialog from '@/components/ReportDialog.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import TrialBar from '@/components/TrialBar.vue'
 import TrialRate from '@/components/TrialRate.vue'
+import WikiPanel from '@/components/WikiPanel.vue'
+import { EMPTY, wikiLookup, type WikiLookup } from '@/lib/wiki'
 import { fetchAvis, loadTrial, trial, type Avis } from '@/lib/trial'
 import { api, ApiError, displayUrl, formatDate, type ImageResult, type SearchResponse, type VideoResult, type WebResult } from '@/lib/api'
 import { prefs, toggleTheme } from '@/lib/prefs'
@@ -22,6 +24,8 @@ const loading = ref(false)
 const error = ref('')
 const reportUrl = ref<string | null>(null)
 const failedIcons = ref<Set<string>>(new Set())
+const wiki = ref<WikiLookup>(EMPTY)
+const wikiImgFail = ref<Set<string>>(new Set())
 const avis = ref<Avis[]>([])
 const avisByUrl = computed(() => new Map(avis.value.filter((a) => a.kind === 'result').map((a) => [a.url, a])))
 async function loadAvis() {
@@ -52,6 +56,10 @@ async function load() {
   if (!query) { data.value = null; return }
   loading.value = true
   error.value = ''
+  // Wikipédia en parallèle (page 1 de « Tous » seulement) : n'attend pas et ne ralentit pas l'index COQORIKO
+  wiki.value = EMPTY
+  const wikiReq = vertical.value === 'web' && page.value === 1 ? wikiLookup(query) : Promise.resolve(EMPTY)
+  wikiReq.then((w) => { if (q.value === query) wiki.value = w })
   try {
     data.value = await api<SearchResponse<any>>('/api/search', { params: {
       q: query, page: page.value, per_page: vertical.value === 'images' ? 20 : prefs.perPage, vertical: vertical.value,
@@ -78,6 +86,25 @@ function submit(query: string) { nav({ q: query, page: undefined }) }
 const web = computed(() => (vertical.value === 'web' || vertical.value === 'news') ? (data.value?.results as WebResult[] | undefined) || [] : [])
 const imgs = computed(() => vertical.value === 'images' ? (data.value?.results as ImageResult[] | undefined) || [] : [])
 const vids = computed(() => vertical.value === 'videos' ? (data.value?.results as VideoResult[] | undefined) || [] : [])
+// Articles Wikipédia absents des résultats de l'index (pas de doublon), insérés en bloc après les 3 premiers
+const wikiItems = computed(() => {
+  const seen = new Set(web.value.map((r) => decodeURI(r.url)))
+  return wiki.value.results.filter((w) => !seen.has(decodeURI(w.url))).slice(0, web.value.length ? 4 : 8)
+})
+const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+// Wikipédia a l'article exact (fiche affichée) et aucun des premiers résultats de l'index ne porte ce nom :
+// le bloc Wikipédia passe en tête (cas d'un sujet encore absent de l'index local).
+const localStrong = computed(() => {
+  const fq = fold(q.value)
+  return web.value.slice(0, 3).some((r) => fold(r.title).includes(fq))
+})
+const wikiAt = computed(() => (wiki.value.panel && !localStrong.value ? 0 : Math.min(3, web.value.length)))
+function rankOf(idx: number) { return (data.value ? (data.value.page - 1) * data.value.per_page : 0) + idx + 1 + (idx >= wikiAt.value ? wikiItems.value.length : 0) }
+const related = computed(() => {
+  if (data.value?.related.length) return data.value.related
+  const panel = wiki.value.panel?.title
+  return wiki.value.results.map((w) => w.title).filter((t) => t !== panel && t.toLowerCase() !== q.value.toLowerCase()).slice(0, 6)
+})
 function initial(d: string) { return d.replace(/^www\./, '').charAt(0).toUpperCase() }
 function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCodeAt(0)) % 360; return h }
 </script>
@@ -133,7 +160,10 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
         <p v-if="data.corrected_query" class="spell">{{ t.showingFor }} <RouterLink :to="{ path: '/recherche', query: { ...route.query, q: data.corrected_query } }"><b>{{ data.corrected_query }}</b></RouterLink></p>
         <p v-else-if="data.suggested_query" class="spell">{{ t.didYouMean }} <RouterLink :to="{ path: '/recherche', query: { ...route.query, q: data.suggested_query } }"><b>{{ data.suggested_query }}</b></RouterLink></p>
 
-        <div v-if="!data.results.length" class="empty">
+        <div class="cols">
+        <div class="colmain">
+        <p v-if="!data.results.length && wikiItems.length" class="muted gap">L'index COQORIKO n'a pas encore de page pour cette recherche : voici les articles de Wikipédia.</p>
+        <div v-else-if="!data.results.length" class="empty">
           <p><b>{{ t.noResults }}</b></p>
           <ul class="muted">
             <li>Vérifiez l'orthographe ou essayez des mots plus généraux.</li>
@@ -144,8 +174,26 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
 
         <TrialBar v-if="trial && vertical === 'web'" :query="q" :avis="avis" @changed="loadAvis" />
 
-        <ol v-if="web.length" class="results" :start="(data.page - 1) * data.per_page + 1">
-          <li v-for="(r, idx) in web" :key="r.id" class="res">
+        <WikiPanel v-if="wiki.panel" class="kp-top" :panel="wiki.panel" :licence="wiki.licence" />
+        <template v-for="part in [0, 1]" :key="part">
+        <section v-if="part === 1 && wikiItems.length" class="wblock" aria-labelledby="wb-t">
+          <h2 id="wb-t" class="wb-h"><span class="wlogo" aria-hidden="true">W</span> Wikipédia</h2>
+          <ol class="results">
+            <li v-for="(w, i) in wikiItems" :key="w.url" class="res wres">
+              <div class="wtxt">
+                <h3 class="ttl"><a :href="w.url" :target="prefs.newTab ? '_blank' : undefined" rel="noopener noreferrer">{{ w.title }}</a></h3>
+                <p v-if="w.description" class="wdesc">{{ w.description }}</p>
+                <p class="snip"><template v-for="(sg, j) in w.snippet_segments" :key="j"><b v-if="sg.h">{{ sg.t }}</b><template v-else>{{ sg.t }}</template></template></p>
+                <TrialRate v-if="trial" :query="q" :url="w.url" :rank="wikiAt + i + 1" :current="avisByUrl.get(w.url)" />
+              </div>
+              <img v-if="w.thumbnail && !wikiImgFail.has(w.url)" class="wthumb" :src="w.thumbnail" alt="" loading="lazy" @error="wikiImgFail.add(w.url)" />
+            </li>
+          </ol>
+          <p class="wsrc muted">Contenus de Wikipédia (licence <a :href="wiki.licence?.url" rel="noopener noreferrer license">{{ wiki.licence?.nom || 'CC BY-SA' }}</a>), interrogés en direct sans transmettre votre adresse IP.</p>
+        </section>
+        <ol v-if="web.length && (part === 0 ? wikiAt > 0 : web.length > wikiAt)" class="results" :start="rankOf(part === 0 ? 0 : wikiAt)">
+          <template v-for="(r, idx) in web" :key="r.id">
+          <li v-if="part === 0 ? idx < wikiAt : idx >= wikiAt" class="res">
             <div class="src">
               <img v-if="!failedIcons.has(r.domain)" class="fav" :src="`/api/favicon/${encodeURIComponent(r.domain)}`" alt="" width="26" height="26" loading="lazy"
                    @error="failedIcons.add(r.domain)" @load="($event.target as HTMLImageElement).naturalWidth === 0 && failedIcons.add(r.domain)" />
@@ -162,9 +210,11 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
               <template v-for="(s, i) in r.snippet_segments" :key="i"><b v-if="s.h">{{ s.t }}</b><template v-else>{{ s.t }}</template></template>
               <span v-if="!r.snippet_segments.length" class="muted">Aucun extrait disponible (directive du site).</span>
             </p>
-            <TrialRate v-if="trial" :query="q" :url="r.url" :rank="(data.page - 1) * data.per_page + idx + 1" :current="avisByUrl.get(r.url)" />
+            <TrialRate v-if="trial" :query="q" :url="r.url" :rank="rankOf(idx)" :current="avisByUrl.get(r.url)" />
           </li>
+          </template>
         </ol>
+        </template>
 
         <div v-if="imgs.length" class="imgs">
           <p class="note muted">Les vignettes sont chargées directement depuis les sites d'origine (sans transmettre votre recherche).
@@ -196,13 +246,16 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
           <button class="btn btn-sm" :disabled="page >= pages" @click="nav({ page: String(page + 1) })">{{ t.next }}</button>
         </nav>
 
-        <section v-if="data.related.length" class="related" aria-labelledby="rel-t">
+        <section v-if="related.length && vertical === 'web'" class="related" aria-labelledby="rel-t">
           <h2 id="rel-t">{{ t.related }}</h2>
-          <div class="chips"><RouterLink v-for="r in data.related" :key="r" class="chip" :to="{ path: '/recherche', query: { q: r } }">
+          <div class="chips"><RouterLink v-for="r in related" :key="r" class="chip" :to="{ path: '/recherche', query: { q: r } }">
             <Icon name="search" :size="16" /> {{ r }}</RouterLink></div>
         </section>
         <p class="priv muted"><Icon name="shield" :size="16" /> Recherche non associée à votre identité : ni compte, ni pistage, ni profil publicitaire.
           <RouterLink to="/confidentialite">En savoir plus</RouterLink></p>
+        </div>
+        <div class="colside"><WikiPanel v-if="wiki.panel" :panel="wiki.panel" :licence="wiki.licence" /></div>
+        </div>
       </template>
     </main>
     <ReportDialog :url="reportUrl" @close="reportUrl = null" />
@@ -215,7 +268,7 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
 .hdr { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
 .bar { display: flex; align-items: center; gap: clamp(.6rem, 2vw, 1.6rem); padding: .8rem clamp(.75rem, 3vw, 1.5rem) .4rem; }
 .brand { flex-shrink: 0; }
-.sbw { flex: 1; max-width: 690px; }
+.sbw { flex: 1; max-width: 690px; min-width: 0; }
 .tools { display: flex; align-items: center; gap: .2rem; margin-left: auto; }
 .ai { background: var(--accent-soft); color: var(--accent); }
 .ib { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer; }
@@ -226,12 +279,26 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
 .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
 .tab.off { opacity: .5; cursor: default; }
 .sup { font-size: .6rem; margin-left: .3rem; vertical-align: super; text-transform: uppercase; letter-spacing: .03em; }
-.main { flex: 1; width: 100%; max-width: 860px; padding: 1rem clamp(.75rem, 3vw, 1.5rem) 3rem; margin-left: calc(clamp(.75rem, 3vw, 1.5rem) + 160px); }
+.main { flex: 1; width: 100%; max-width: 1180px; padding: 1rem clamp(.75rem, 3vw, 1.5rem) 3rem; margin-left: calc(clamp(.75rem, 3vw, 1.5rem) + 160px); }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .8rem; }
 .sel { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: .35rem .8rem; font-size: .85rem; color: var(--fg-2); min-height: 36px; }
 .meta { margin: 0 0 0 auto; color: var(--muted); font-size: .85rem; }
 .spell { font-size: 1.05rem; margin: .2rem 0 1rem; }
 .results { list-style: none; margin: 0; padding: 0; }
+.cols { display: grid; grid-template-columns: minmax(0, 680px) minmax(0, 380px); gap: 3.5rem; align-items: start; }
+.colside { position: sticky; top: 130px; }
+.kp-top { display: none; margin-bottom: 1rem; }
+.gap { margin: .2rem 0 .6rem; }
+.wblock { margin: .4rem 0 .6rem; padding: .9rem 1.1rem .4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.wb-h { display: flex; align-items: center; gap: .55rem; margin: 0 0 .2rem; font-size: 1rem; }
+.wlogo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: .95rem; }
+.wres { display: flex; gap: 1rem; align-items: flex-start; padding: .75rem 0; border-top: 1px solid var(--border); }
+.wres:first-child { border-top: 0; }
+.wtxt { flex: 1; min-width: 0; }
+.wres .ttl { font-size: 1.1rem; }
+.wdesc { margin: .1rem 0 0; font-size: .85rem; color: var(--muted); }
+.wthumb { width: 92px; height: 92px; object-fit: cover; border-radius: 10px; flex-shrink: 0; background: var(--surface-2); }
+.wsrc { font-size: .75rem; margin: .4rem 0 .5rem; }
 .res { padding: 1rem 0 1.15rem; }
 .src { display: flex; align-items: center; gap: .7rem; margin-bottom: .35rem; }
 .fav, .mono { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; background: var(--surface-2); border: 1px solid var(--border); padding: 4px; object-fit: contain; }
@@ -271,6 +338,11 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
 .sk span { display: block; height: 14px; border-radius: 6px; background: var(--surface-2); animation: pulse 1.2s infinite ease-in-out; }
 .sk span:nth-child(1) { width: 30%; } .sk span:nth-child(2) { width: 65%; height: 20px; } .sk span:nth-child(3) { width: 90%; }
 @keyframes pulse { 50% { opacity: .5; } }
+@media (max-width: 1180px) {
+  .cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .colside { display: none; }
+  .kp-top { display: block; }
+}
 @media (max-width: 900px) {
   .tabs { padding-left: clamp(.75rem, 3vw, 1.5rem); }
   .main { margin-left: 0; margin-inline: auto; }

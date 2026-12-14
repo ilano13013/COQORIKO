@@ -8,13 +8,17 @@ import SiteFooter from '@/components/SiteFooter.vue'
 import Icon from '@/components/Icon.vue'
 import { t } from '@/lib/i18n'
 import { api } from '@/lib/api'
+import { wikiUne, type WikiUne } from '@/lib/wiki'
 
 const router = useRouter()
 const q = ref('')
 const stats = ref<{ documents_indexes: number; domaines: number } | null>(null)
 function go(query: string) { router.push({ path: '/recherche', query: { q: query } }) }
 function goAi() { router.push({ path: '/ai', query: q.value.trim() ? { q: q.value.trim() } : {} }) }
+const une = ref<WikiUne | null>(null)
+const imgFail = ref<Set<string>>(new Set())
 onMounted(async () => { try { stats.value = await api('/api/stats') } catch { stats.value = null } })
+onMounted(async () => { une.value = await wikiUne() })
 const shortcuts = [
   { key: 'images', icon: 'image', to: '/recherche?type=images', ready: true },
   { key: 'news', icon: 'news', to: '/recherche?type=news', ready: true },
@@ -52,6 +56,49 @@ const shortcuts = [
         Index COQORIKO : {{ stats.documents_indexes.toLocaleString('fr-FR') }} pages de {{ stats.domaines.toLocaleString('fr-FR') }} sites
       </p>
     </main>
+    <section v-if="une && (une.lus?.length || une.image || une.actualites?.length)" class="une" aria-labelledby="une-t">
+      <h2 id="une-t" class="une-h">À la une aujourd'hui</h2>
+      <div class="une-grid">
+        <article v-if="une.lus?.length" class="card blk">
+          <h3>Les plus consultés</h3>
+          <ol class="lus">
+            <li v-for="a in une.lus" :key="a.title">
+              <RouterLink :to="{ path: '/recherche', query: { q: a.title } }" class="lu">
+                <img v-if="a.image && !imgFail.has(a.title)" :src="a.image" alt="" loading="lazy" @error="imgFail.add(a.title)" />
+                <span v-else class="ph" aria-hidden="true">{{ a.title.charAt(0) }}</span>
+                <span class="lt"><b>{{ a.title }}</b><span v-if="a.description">{{ a.description }}</span></span>
+              </RouterLink>
+            </li>
+          </ol>
+        </article>
+        <div class="col">
+          <article v-if="une.actualites?.length" class="card blk">
+            <h3>Actualités</h3>
+            <ul class="news">
+              <li v-for="(n, i) in une.actualites" :key="i">
+                <p>{{ n.text }}</p>
+                <RouterLink v-for="l in n.links" :key="l" class="tag" :to="{ path: '/recherche', query: { q: l } }">{{ l }}</RouterLink>
+              </li>
+            </ul>
+          </article>
+          <article v-if="une.ce_jour?.length" class="card blk">
+            <h3>Ce jour-là dans l'histoire</h3>
+            <ul class="days">
+              <li v-for="(e, i) in une.ce_jour" :key="i"><b>{{ e.year }}</b>
+                <RouterLink v-if="e.title" :to="{ path: '/recherche', query: { q: e.title } }">{{ e.text }}</RouterLink><span v-else>{{ e.text }}</span></li>
+            </ul>
+          </article>
+        </div>
+        <article v-if="une.image && une.image.image && !imgFail.has('__img')" class="card blk pic">
+          <h3>Image du jour</h3>
+          <a :href="une.image.url" rel="noopener noreferrer"><img :src="une.image.image" :alt="une.image.description || une.image.title" loading="lazy" @error="imgFail.add('__img')" /></a>
+          <p>{{ une.image.description }}</p>
+          <p class="muted small">{{ une.image.artist }}<template v-if="une.image.licence"> — {{ une.image.licence }}</template></p>
+        </article>
+      </div>
+      <p class="muted small src">Sélection de Wikipédia (licence <a :href="une.licence?.url" rel="noopener noreferrer license">{{ une.licence?.nom || 'CC BY-SA' }}</a>),
+        chargée en direct par COQORIKO sans transmettre votre adresse IP{{ une.lus?.length ? ' ; « plus consultés » : la veille' : '' }}.</p>
+    </section>
     <SiteFooter />
   </div>
 </template>
@@ -75,4 +122,26 @@ const shortcuts = [
 .privacy { display: flex; align-items: center; gap: .6rem; margin-top: 3rem; color: var(--muted); font-size: 1.02rem; }
 .privacy :deep(svg) { color: var(--accent); }
 .stats { font-size: .82rem; margin-top: .5rem; }
+.une { width: min(1180px, 100%); margin: 0 auto 3rem; padding: 0 1rem; }
+.une-h { font-size: 1.25rem; margin: 0 0 1rem; }
+.une-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; align-items: start; }
+.col { display: grid; gap: 1rem; }
+.blk { padding: 1rem 1.15rem; }
+.blk h3 { margin: 0 0 .7rem; font-size: 1rem; }
+.lus { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+.lu { display: flex; align-items: center; gap: .75rem; padding: .4rem; border-radius: 10px; color: var(--fg); }
+.lu:hover { background: var(--surface-2); text-decoration: none; }
+.lu img, .ph { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--surface-2); }
+.ph { display: grid; place-items: center; font-weight: 700; color: var(--accent); }
+.lt { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.lt span { font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.news, .days { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; font-size: .92rem; }
+.news p { margin: 0 0 .35rem; color: var(--fg-2); }
+.tag { display: inline-block; margin: 0 .35rem .2rem 0; padding: .15rem .6rem; border-radius: 999px; background: var(--surface-2); font-size: .8rem; font-weight: 600; }
+.days li { display: flex; gap: .7rem; }
+.days b { color: var(--accent); min-width: 3rem; }
+.pic img { width: 100%; border-radius: 10px; max-height: 320px; object-fit: cover; background: var(--surface-2); }
+.pic p { margin: .5rem 0 0; font-size: .9rem; }
+.small { font-size: .78rem; }
+.src { margin-top: 1rem; }
 </style>

@@ -47,6 +47,8 @@ const ua = `Mozilla/5.0 (compatible; ${brand.botName}/${brand.botVersion}; +http
           <ul>
             <li>Aucun résultat ne provient de Google, Bing ou d'un autre moteur, ni directement ni en cache.</li>
             <li>Aucun outil d'analyse d'audience tiers, aucune police ni bibliothèque chargée depuis un serveur externe.</li>
+            <li>Wikipédia est la seule source extérieure interrogée en direct (API publique et gratuite, contenus sous licence
+              libre) ; elle est clairement signalée, facultative, et le moteur fonctionne sans elle.</li>
             <li>Aucune API d'intelligence artificielle étrangère : COQORIKO AI fonctionne avec des modèles ouverts exécutés localement, ou en mode extractif sans IA.</li>
           </ul>
           <h2>Ce que nous utilisons</h2>
@@ -80,6 +82,12 @@ const ua = `Mozilla/5.0 (compatible; ${brand.botName}/${brand.botVersion}; +http
           <p>Dans l'onglet Images, les vignettes sont chargées depuis les sites d'origine, sans référent : ces sites
             peuvent voir votre adresse IP mais pas votre recherche. Vous pouvez désactiver ce chargement dans les
             <RouterLink to="/parametres">paramètres</RouterLink>.</p>
+          <h2>Articles de Wikipédia</h2>
+          <p>Pour compléter son index, COQORIKO interroge en direct l'API publique de Wikipédia (fondation Wikimédia).
+            La requête part du serveur COQORIKO, pas de votre navigateur : Wikimédia reçoit le texte de la recherche, mais
+            ni votre adresse IP ni vos cookies. Les vignettes sont relayées par le serveur pour la même raison. Rien n'est
+            conservé au-delà de quelques minutes en mémoire. L'administrateur de l'instance peut désactiver cette source
+            (<code>COQORIKO_WIKIPEDIA=0</code>).</p>
           <h2>Signalements et demandes</h2>
           <p>Les signalements et demandes de déréférencement contiennent les informations que vous saisissez (URL, motif,
             et éventuellement une adresse électronique pour vous répondre). Elles sont conservées le temps du traitement.</p>

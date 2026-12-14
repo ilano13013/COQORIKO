@@ -13,7 +13,7 @@ from coqoriko.feedback import export_qrels
 def test_feedback_disabled_by_default(crawled):
     crawled.settings.feedback_enabled = False
     with TestClient(create_app(crawled)) as c:
-        assert c.get("/api/config").json() == {"essai": False}
+        assert c.get("/api/config").json()["essai"] is False
         assert c.post("/api/feedback", json={"q": "x", "url": "https://a.fr/", "grade": 2}).status_code == 404
         assert c.get("/api/feedback/export").status_code == 404
 
@@ -22,7 +22,7 @@ def test_feedback_flow_and_export(crawled):
     crawled.settings.feedback_enabled = True
     try:
         with TestClient(create_app(crawled), client=("127.0.0.1", 50000)) as c:
-            assert c.get("/api/config").json() == {"essai": True}
+            assert c.get("/api/config").json()["essai"] is True
             res = c.get("/api/search", params={"q": "histoire tour eiffel"}).json()["results"]
             good, bad = res[0]["url"], res[1]["url"]
             assert c.post("/api/feedback", json={"q": "histoire  tour eiffel", "url": good, "rank": 1, "grade": 2}).status_code == 201

@@ -55,8 +55,15 @@ Bibliothèque standard Python utilisée pour : scrypt, HMAC/TOTP, SHA-256, sqlit
 | Valkey | BSD-3 | Linux Foundation | Cache / limitation partagée | **Prévu, non utilisé en V1** |
 
 ## Services externes
-**Aucun.** Pas d'API de recherche, d'analyse d'audience, de police, de carte, de traduction,
-d'IA hébergée ni de CDN. Le seul trafic sortant est celui de COQORIKOBot vers les sites explorés.
+Pas d'API de recherche commerciale, d'analyse d'audience, de police, de carte, de traduction, d'IA hébergée
+ni de CDN. Trafic sortant : COQORIKOBot vers les sites explorés, et une source facultative :
+
+| Service | Usage | Pays / gouvernance | Coût | Remplacement |
+|---|---|---|---|---|
+| API publique de Wikipédia (Wikimédia) | articles et fiche en complément de l'index ; « À la une » de l'accueil | fondation à but non lucratif (États-Unis), contenus CC BY-SA 4.0 | gratuit | désactivable (`COQORIKO_WIKIPEDIA=0`) ; import des fichiers publics de Wikipédia dans l'index |
+
+Les appels partent du serveur (jamais du navigateur), avec un User-Agent identifiable
+(`COQORIKO_WIKIPEDIA_CONTACT` pour y ajouter une adresse de contact, comme le demandent les règles de Wikimédia).
 
 ## Points d'attention
 - Une part importante de l'écosystème (Python, Vue, TypeScript, Playwright, Nginx) est gouvernée

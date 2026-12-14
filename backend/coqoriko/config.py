@@ -62,6 +62,11 @@ def _float(name: str, default: float) -> float:
 class Settings:
     env: str = "dev"  # dev | test | prod
     feedback_enabled: bool = False  # mode essai : notation des résultats (à n'activer qu'en local)
+    # Source complémentaire interrogée en direct (aucun stockage local) : l'API publique de Wikipédia.
+    # La recherche est transmise par le serveur, jamais par le navigateur : Wikimédia ne voit pas l'IP de l'internaute.
+    wikipedia_enabled: bool = True
+    wikipedia_lang: str = "fr"
+    wikipedia_contact: str = ""  # adresse ou URL de contact ajoutée à l'User-Agent (règles d'usage de Wikimédia)
     data_dir: Path = REPO_DIR / "data"
     db_url: str = ""
     secret_key: str = ""
@@ -129,6 +134,9 @@ def load_settings() -> Settings:
         s.secret_key = secrets.token_hex(32)  # éphémère en dev/test
     s.public_base_url = _env("PUBLIC_BASE_URL", s.public_base_url) or s.public_base_url
     s.feedback_enabled = _bool("FEEDBACK", False)
+    s.wikipedia_enabled = _bool("WIKIPEDIA", True)
+    s.wikipedia_lang = (_env("WIKIPEDIA_LANG", "fr") or "fr").strip().lower()[:10]
+    s.wikipedia_contact = _env("WIKIPEDIA_CONTACT", "") or ""
     s.index_engine = _env("INDEX_ENGINE", "native") or "native"
     s.meili_url = _env("MEILI_URL", s.meili_url) or s.meili_url
     s.meili_key = _env("MEILI_KEY", "") or ""

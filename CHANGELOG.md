@@ -16,6 +16,11 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
 
 - Migration 0002 : graphe de liens indexé par empreinte 64 bits de l'URL et tables `WITHOUT ROWID`
   (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
+- **Wikipédia en direct** (sans rien stocker sur le disque) : articles insérés dans les résultats, fiche à droite
+  quand l'article correspond à la recherche (bloc remonté en tête si l'index local n'a pas ce sujet), recherches
+  associées ; accueil « À la une » (plus consultés, actualités, éphéméride, image du jour). Requêtes et vignettes
+  passent par le serveur : Wikimédia ne voit pas l'adresse IP de l'internaute. Désactivable (`COQORIKO_WIKIPEDIA=0`).
+- Page de résultats sur deux colonnes sur grand écran ; débordement horizontal corrigé sur téléphone.
 - **Essai local gratuit** : `python essai.py` (Windows, macOS, Linux ; testé sous Linux) — installation dans
   le dossier du projet, exploration des sites de `essai/sites.txt`, ouverture du navigateur.
 - **Mode essai** : notation Bon / Moyen / KO de chaque résultat, commentaire, page attendue ; export en rapport

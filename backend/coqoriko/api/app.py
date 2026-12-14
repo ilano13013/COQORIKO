@@ -18,6 +18,7 @@ from ..bot.urls import normalize_url
 from ..config import BRAND
 from ..core import Core
 from ..shield.ratelimit import RateLimiter
+from ..sources.wikipedia import Wikipedia
 from . import admin
 
 log = logging.getLogger("coqoriko.api")
@@ -81,6 +82,9 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
     heavy_limiter = RateLimiter(max(6, s.rate_limit_per_min // 10))
     assistant = Assistant(core.search, s.llm_url, s.llm_model, s.llm_timeout)
     crawler_task: dict = {}
+    contact = s.wikipedia_contact or s.bot_info_url or f"{s.public_base_url.rstrip('/')}/robot"
+    wiki = Wikipedia(s.wikipedia_lang, f"COQORIKO/{s.bot_version} ({contact}) moteur de recherche libre",
+                     enabled=s.wikipedia_enabled)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -138,7 +142,7 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
     @app.middleware("http")
     async def security(request: Request, call_next):
         path = request.url.path
-        if path.startswith("/api/") and not path.startswith(("/api/favicon/", "/api/docs", "/api/openapi")):
+        if path.startswith("/api/") and not path.startswith(("/api/favicon/", "/api/wiki/vignette", "/api/docs", "/api/openapi")):
             ip = client_ip(request, s.trusted_proxies)
             lim = heavy_limiter if path.startswith(("/api/ai/", "/api/report", "/api/removal", "/api/submit", "/api/admin/login")) \
                 and request.method == "POST" else limiter
@@ -198,7 +202,30 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
 
     @app.get("/api/config", tags=["système"])
     def public_config():
-        return {"essai": s.feedback_enabled}
+        return {"essai": s.feedback_enabled, "wikipedia": s.wikipedia_enabled}
+
+    # ------------------------------------------------- Wikipédia en direct
+    @app.get("/api/wiki", tags=["recherche"])
+    def wiki_search(q: str = Query(..., min_length=1, max_length=300)):
+        """Articles de Wikipédia pour la recherche, interrogés en direct (rien n'est stocké sur le disque)."""
+        if not s.wikipedia_enabled:
+            return {"source": "Wikipédia", "results": [], "panel": None, "desactive": True}
+        return wiki.lookup(q)
+
+    @app.get("/api/wiki/une", tags=["recherche"])
+    def wiki_featured():
+        if not s.wikipedia_enabled:
+            return {"desactive": True}
+        return wiki.featured()
+
+    @app.get("/api/wiki/vignette", tags=["recherche"], include_in_schema=False)
+    def wiki_thumb(src: str = Query(..., max_length=1000)):
+        got = wiki.thumbnail_bytes(src) if s.wikipedia_enabled else None
+        if not got:
+            return Response(status_code=404, headers={"Cache-Control": "public, max-age=3600"})
+        body, ctype = got
+        return Response(body, media_type=ctype, headers={"Cache-Control": "public, max-age=604800",
+                                                        "Content-Security-Policy": "default-src 'none'"})
 
     # ---------------------------------------------------------- mode essai (local)
     def _trial_only(request: Request) -> None:
