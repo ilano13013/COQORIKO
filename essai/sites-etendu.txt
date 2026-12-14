@@ -1,0 +1,162 @@
+# Liste étendue pour l'essai « grand index » (essai-100k.bat) : grands sites français d'intérêt général.
+# Une adresse par ligne ; les lignes commençant par # sont ignorées.
+# Les pages de ces sites sont importées depuis Common Crawl quand l'archive en contient (vérifié le
+# 14/12/2026 : environ 76 sites sur 136) ; les autres sont explorés directement par COQORIKOBot.
+# Médias et éditeurs de presse volontairement absents : droit voisin (art. L218-2 CPI) à faire valider.
+
+# Services publics et institutions
+www.service-public.gouv.fr
+www.impots.gouv.fr
+www.ameli.fr
+www.caf.fr
+www.francetravail.fr
+www.legifrance.gouv.fr
+www.vie-publique.fr
+www.info.gouv.fr
+www.elysee.fr
+www.interieur.gouv.fr
+www.justice.gouv.fr
+www.economie.gouv.fr
+www.education.gouv.fr
+www.enseignementsup-recherche.gouv.fr
+www.etudiant.gouv.fr
+www.onisep.fr
+www.culture.gouv.fr
+www.ecologie.gouv.fr
+agriculture.gouv.fr
+sante.gouv.fr
+www.santepubliquefrance.fr
+www.has-sante.fr
+ansm.sante.fr
+www.securite-routiere.gouv.fr
+www.diplomatie.gouv.fr
+www.defense.gouv.fr
+www.data.gouv.fr
+www.insee.fr
+www.banque-france.fr
+www.cnil.fr
+www.defenseurdesdroits.fr
+www.conseil-constitutionnel.fr
+www.conseil-etat.fr
+www.courdecassation.fr
+www.assemblee-nationale.fr
+www.senat.fr
+www.anil.org
+www.urssaf.fr
+www.info-retraite.fr
+www.lassuranceretraite.fr
+ants.gouv.fr
+www.douane.gouv.fr
+www.entreprises.gouv.fr
+www.bpifrance.fr
+www.inpi.fr
+www.sante.fr
+www.bison-fute.gouv.fr
+www.parcoursup.gouv.fr
+www.apec.fr
+www.cci.fr
+lafrenchtech.gouv.fr
+www.ofb.gouv.fr
+cyber.gouv.fr
+www.cybermalveillance.gouv.fr
+www.notre-environnement.gouv.fr
+www.service-civique.gouv.fr
+www.1jeune1solution.gouv.fr
+www.mesdemarches.gouv.fr
+
+# Savoirs, culture et patrimoine
+fr.wikipedia.org
+fr.wikisource.org
+fr.wikivoyage.org
+www.bnf.fr
+gallica.bnf.fr
+www.louvre.fr
+www.centrepompidou.fr
+www.musee-orsay.fr
+www.chateauversailles.fr
+www.monuments-nationaux.fr
+www.cnrtl.fr
+www.larousse.fr
+www.lumni.fr
+histoire-image.org
+www.academie-francaise.fr
+www.ina.fr
+www.cite-sciences.fr
+www.palais-decouverte.fr
+www.museedelhomme.fr
+
+# Recherche et sciences
+www.cnrs.fr
+www.inserm.fr
+www.inrae.fr
+www.ifremer.fr
+cnes.fr
+www.cea.fr
+www.inria.fr
+www.pasteur.fr
+www.ird.fr
+www.mnhn.fr
+www.ademe.fr
+www.ign.fr
+www.brgm.fr
+meteofrance.com
+www.parcsnationaux.fr
+www.onf.fr
+
+# Enseignement
+www.reseau-canope.fr
+www.campusfrance.org
+www.cned.fr
+www.sorbonne-universite.fr
+www.sciencespo.fr
+openclassrooms.com
+
+# Villes, tourisme et transports
+www.france.fr
+www.paris.fr
+www.lyon.fr
+www.marseille.fr
+www.toulouse.fr
+www.bordeaux.fr
+metropole.nantes.fr
+www.strasbourg.eu
+www.nice.fr
+www.lille.fr
+www.parisinfo.com
+www.sncf.com
+www.ratp.fr
+www.routard.com
+
+# Santé et vie pratique
+www.vidal.fr
+www.passeportsante.net
+www.quechoisir.org
+www.marmiton.org
+www.cuisineaz.com
+www.legalstart.fr
+
+# Sport
+www.fff.fr
+www.ffr.fr
+www.fft.fr
+www.letour.fr
+
+# Associations
+www.restosducoeur.org
+www.croix-rouge.fr
+www.secourspopulaire.fr
+www.unicef.fr
+www.amnesty.fr
+www.wwf.fr
+
+# Informatique
+developer.mozilla.org
+doc.ubuntu-fr.org
+www.commentcamarche.net
+framasoft.org
+linuxfr.org
+
+# Divers
+fr.wiktionary.org
+eduscol.education.fr
+www.gouvernement.fr

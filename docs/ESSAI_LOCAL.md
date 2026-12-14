@@ -44,6 +44,20 @@ l'exploration (comptez 10 à 30 minutes pour le réglage par défaut, selon votr
 sites qui acceptent les robots). **Pour arrêter : Ctrl+C** dans le terminal.
 Au lancement suivant, l'exploration reprend où elle s'était arrêtée.
 
+### Grand index : environ 100 000 pages
+
+**Windows** : double-cliquez sur `essai-100k.bat`. Ailleurs : `python essai.py --sites essai/sites-etendu.txt --grand-index`.
+
+- 137 grands sites français d'intérêt général (`essai/sites-etendu.txt` : services publics, savoirs, sciences,
+  villes, santé, sport, associations, informatique) : jusqu'à 600 pages par site depuis Common Crawl quand
+  l'archive en contient, exploration directe par COQORIKOBot sinon ;
+- 60 000 pages françaises variées tirées dans FineWeb-2.
+
+Le moteur s'ouvre **tout de suite** : l'import se fait en arrière-plan et les pages apparaissent au fil de
+l'eau (progression affichée dans la fenêtre). Prévoir **6 à 8 Go** de disque et **2 à 4 heures** selon la
+connexion. Ctrl+C arrête tout ; au lancement suivant, les pages déjà importées sont conservées et l'import
+reprend sans les refaire.
+
 Options utiles :
 
 | Commande | Effet |

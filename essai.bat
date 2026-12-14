@@ -4,6 +4,7 @@ setlocal
 cd /d "%~dp0"
 title COQORIKO - essai local
 rem Essai local de COQORIKO sous Windows : double-cliquez sur ce fichier.
+rem Arguments transmis tels quels (essai-100k.bat les utilise).
 rem Si Python 3.11+ manque, il est téléchargé depuis python.org (gratuit, signature vérifiée)
 rem et installé pour l'utilisateur courant seulement, sans droits administrateur.
 set "PYV=3.12.10"

@@ -3,6 +3,7 @@ du robot : robots.txt *actuel* du site vérifié en direct, noindex, plafond par
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 import time
 from typing import Awaitable, Callable
@@ -36,8 +37,10 @@ class PreparedFetcher(Fetcher):
 
 
 async def run_import(core, urls: list[str], provide: Provider, label: str, *, concurrency: int = 6,
-                     sitemaps: bool = True, say: Callable[[str], None] = print) -> dict:
-    s = core.settings
+                     sitemaps: bool = True, only_domains: tuple[str, ...] = (),
+                     say: Callable[[str], None] = print) -> dict:
+    # réglages propres à l'import : ni le plafond relevé ni le filtre de sites ne touchent le robot du serveur
+    s = dataclasses.replace(core.settings, crawl_only_domains=only_domains)
     urls = list(dict.fromkeys(u for u in urls if u))
     if not urls:
         return {"source": label, "proposees": 0, "indexees": 0}
@@ -55,7 +58,9 @@ async def run_import(core, urls: list[str], provide: Provider, label: str, *, co
         top = max(per_domain, key=per_domain.get)
         have = core.db.scalar("SELECT COUNT(*) AS n FROM documents WHERE domain = ?", (top,), default=0)
         s.crawl_max_pages_per_domain = max(s.crawl_max_pages_per_domain, have + per_domain[top] + 50)
-    crawler = core.make_crawler()
+    from ..bot.crawler import Crawler
+
+    crawler = Crawler(core.db, s, core.indexer)
     crawler.discover_sitemaps = sitemaps
     crawler._load_domain_state()
     crawler.fetcher = PreparedFetcher(s, crawler.allowed_by_robots, set(todo), provide)
@@ -81,6 +86,7 @@ async def run_import(core, urls: list[str], provide: Provider, label: str, *, co
         await asyncio.gather(*(one(r) for r in rows))
     finally:
         await crawler.fetcher.close()
+        core.search.clear_cache()  # les nouvelles pages apparaissent tout de suite dans les résultats
     st = crawler.stats
     out = {"source": label, "proposees": len(urls), "indexees": st.indexed, "refus_robots": st.robots_blocked,
            "erreurs": st.errors}
@@ -113,22 +119,40 @@ async def import_site(core, host: str, pages: int, crawl: str | None = None, lan
         return FetchResult(url, url, page.status, page.headers, page.body, int((time.monotonic() - t0) * 1000),
                            truncated=page.truncated)
 
-    return await run_import(core, list(archive), provide, host, concurrency=concurrency, say=say)
+    # liens découverts : seulement ceux du même site (pas d'explosion de la file d'attente)
+    hosts = tuple({h for u in archive if (h := domain_of(u))})
+    return await run_import(core, list(archive), provide, host, concurrency=concurrency, only_domains=hosts, say=say)
 
 
-async def import_fineweb(core, pages: int, min_year: int = 2022, seed: int | None = None, concurrency: int = 12,
-                         say: Callable[[str], None] = print) -> dict:
-    """Pages françaises tirées au hasard dans FineWeb-2 (voir sources/fineweb.py)."""
+async def import_fineweb(core, pages: int, min_year: int = 2022, seed: int | None = None, concurrency: int = 24,
+                         batch: int = 2000, say: Callable[[str], None] = print) -> dict:
+    """Pages françaises tirées au hasard dans FineWeb-2 (voir sources/fineweb.py), par lots : les premières
+    pages sont consultables pendant que la suite arrive, et la mémoire reste modeste."""
     from .fineweb import FineWeb, to_html
 
     s = core.settings
     fw = FineWeb(f"{s.bot_name}/{s.bot_version} (import de pages publiques ; +{s.bot_info_url or s.public_base_url})")
-    say(f"FineWeb-2 : tirage de {pages} pages françaises (collectées depuis {min_year})…")
-    rows = await asyncio.to_thread(fw.sample, pages, min_year, 400, 0.9, seed, None, normalize_url, say)
-    docs = {u: r for r in rows if (u := normalize_url(r["url"]))}
+    say(f"FineWeb-2 : tirage de {pages} pages françaises (collectées depuis {min_year}), par lots de {batch}…")
+    total = {"source": "fineweb-2", "proposees": 0, "indexees": 0, "refus_robots": 0, "erreurs": 0}
+    seen: set[str] = set()
+    rnd_seed = seed
+    while total["indexees"] < pages:
+        want = min(batch, pages - total["indexees"])
+        rows = await asyncio.to_thread(fw.sample, want, min_year, 400, 0.9, rnd_seed, None, normalize_url, say)
+        rnd_seed = None if seed is None else rnd_seed + 1
+        docs = {u: r for r in rows if (u := normalize_url(r["url"])) and u not in seen}
+        if not docs:
+            break
+        seen.update(docs)
 
-    async def provide(url: str) -> FetchResult:
-        return FetchResult(url, url, 200, {"content-type": "text/html; charset=utf-8"}, to_html(docs[url]))
+        async def provide(url: str, docs=docs) -> FetchResult:
+            return FetchResult(url, url, 200, {"content-type": "text/html; charset=utf-8"}, to_html(docs[url]))
 
-    # pages isolées de sites très divers : pas d'exploration de leurs plans de site
-    return await run_import(core, list(docs), provide, "fineweb-2", concurrency=concurrency, sitemaps=False, say=say)
+        # pages isolées de sites très divers : pas d'exploration de leurs plans de site, pas de liens
+        out = await run_import(core, list(docs), provide, "fineweb-2", concurrency=concurrency, sitemaps=False, say=say)
+        for k in ("proposees", "indexees", "refus_robots", "erreurs"):
+            total[k] += out.get(k, 0)
+        say(f"FineWeb-2 : {total['indexees']} / {pages} pages indexées au total.")
+        if out.get("indexees", 0) == 0:
+            break  # plus rien d'acceptable (réseau coupé ?) : on s'arrête plutôt que de boucler
+    return total

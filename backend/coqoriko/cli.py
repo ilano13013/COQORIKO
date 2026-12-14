@@ -108,12 +108,20 @@ def _import_cc(core, sites: list[str], pages: int, crawl: str | None, lang: str 
 
     hosts = list(dict.fromkeys((urlsplit(u if "://" in u else "https://" + u).hostname or "").lower() for u in sites))
     print(f"Import depuis Common Crawl (archive publique du web) : {len(hosts)} site(s), jusqu'à {pages} pages chacun.")
-    total = 0
-    for h in filter(None, hosts):
-        try:
-            total += asyncio.run(import_site(core, h, pages, crawl, lang, subdomains))["indexees"]
-        except Exception as e:  # un site en échec n'arrête pas les autres
-            print(f"{h} : import impossible ({e}).")
+    async def all_sites() -> int:
+        sem = asyncio.Semaphore(3)  # trois sites à la fois (chaque site reste traité poliment)
+
+        async def one(h: str) -> int:
+            async with sem:
+                try:
+                    return (await import_site(core, h, pages, crawl, lang, subdomains,
+                                              say=lambda m: print(m, flush=True)))["indexees"]
+                except Exception as e:  # un site en échec n'arrête pas les autres
+                    print(f"{h} : import impossible ({e}).", flush=True)
+                    return 0
+        return sum(await asyncio.gather(*(one(h) for h in hosts if h)))
+
+    total = asyncio.run(all_sites())
     if total:
         print("Calcul de l'autorité :", compute_authority(core.db))
         core.lang.refresh(force=True)
@@ -125,15 +133,11 @@ def _import_fineweb(core, pages: int, since: int) -> None:
     from .sources.cc_import import import_fineweb
 
     print("Import depuis FineWeb-2 (pages web françaises, licence ODC-By 1.0, à partir de Common Crawl).")
-    only = core.settings.crawl_only_domains
-    core.settings.crawl_only_domains = ()  # pages de sites très divers : le filtre de l'essai ne s'applique pas
     try:
         n = asyncio.run(import_fineweb(core, pages, since))["indexees"]
     except Exception as e:
         print(f"Import FineWeb-2 impossible ({e}).")
         n = 0
-    finally:
-        core.settings.crawl_only_domains = only
     if n:
         print("Calcul de l'autorité :", compute_authority(core.db))
         core.lang.refresh(force=True)
@@ -173,12 +177,20 @@ def cmd_essai(a):
     core = _core()
     from .bot.crawler import set_crawler_state
 
-    if sites and a.import_cc:
-        _import_cc(core, sites, a.import_cc, None, "fra", False)
-        s.crawl_max_pages_per_domain = a.pages_par_site
-    if a.import_fineweb:
-        _import_fineweb(core, a.import_fineweb, 2022)
-        s.crawl_max_pages_per_domain = a.pages_par_site
+    import_cc, import_fw = a.import_cc, a.import_fineweb
+    if a.grand_index:  # objectif d'environ 100 000 pages : grands sites français + pages variées
+        import_cc, import_fw = import_cc or 600, import_fw or 60000
+    importing = bool((sites and import_cc) or import_fw)
+    if importing:
+        def run_imports():
+            if sites and import_cc:
+                _import_cc(core, sites, import_cc, None, "fra", False)
+            if import_fw:
+                _import_fineweb(core, import_fw, 2022)
+            print(f"\n[COQORIKO] Imports terminés : {core.db.scalar('SELECT COUNT(*) AS n FROM documents', default=0)} "
+                  "pages dans l'index.\n", flush=True)
+        # le moteur s'ouvre tout de suite ; les pages importées apparaissent au fil de l'eau
+        threading.Thread(target=run_imports, name="imports", daemon=True).start()
     if sites:
         core.make_crawler().add_seeds(sites, 1.0)
         set_crawler_state(core.db, "running")
@@ -189,6 +201,12 @@ def cmd_essai(a):
                  "1 page par seconde et par site ; premiers résultats après une minute environ")
     else:
         crawl = "exploration désactivée (--sans-exploration)"
+    if importing:
+        crawl += ("\n                  + import en arrière-plan : "
+                  + (f"{import_cc} pages par site depuis Common Crawl" if sites and import_cc else "")
+                  + (" ; " if sites and import_cc and import_fw else "")
+                  + (f"{import_fw} pages de FineWeb-2" if import_fw else "")
+                  + " (progression affichée ici ; vous pouvez chercher pendant ce temps)")
     print(f"""
 COQORIKO — mode essai
   Données       : {s.data_dir}
@@ -346,6 +364,9 @@ def main(argv=None):
     sp.add_argument("--sans-navigateur", action="store_true", help="ne pas ouvrir le navigateur")
     sp.add_argument("--import-cc", type=int, default=0, metavar="N",
                     help="importer d'abord jusqu'à N pages par site depuis Common Crawl (rapide ; environ 130 Ko par page)")
+    sp.add_argument("--grand-index", action="store_true",
+                    help="objectif d'environ 100 000 pages : 600 pages par site (Common Crawl) + 60 000 pages FineWeb-2 ; "
+                         "à utiliser avec --sites essai/sites-etendu.txt ; 6 à 8 Go, plusieurs heures")
     sp.add_argument("--import-fineweb", type=int, default=0, metavar="N",
                     help="importer d'abord N pages françaises tirées au hasard dans FineWeb-2 (environ 60 Ko par page)")
     sp.set_defaults(f=cmd_essai)

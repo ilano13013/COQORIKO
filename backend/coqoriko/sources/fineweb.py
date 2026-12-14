@@ -142,31 +142,45 @@ class FineWeb:
 
     def sample(self, n: int, min_year: int = 2022, min_chars: int = 400, min_lang: float = 0.9,
                seed: int | None = None, max_requests: int | None = None,
-               accept: Callable[[str], bool] | None = None, say: Callable[[str], None] = lambda _m: None) -> list[dict]:
-        """n pages tirées au hasard dans tout le jeu (paquets de 100), filtrées par année de collecte,
-        longueur et fiabilité de la langue ; une seule page par site et par paquet (diversité)."""
+               accept: Callable[[str], bool] | None = None, say: Callable[[str], None] = lambda _m: None,
+               parallel: int = 4) -> list[dict]:
+        """n pages tirées au hasard dans tout le jeu (paquets de 100, plusieurs à la fois), filtrées par année
+        de collecte, longueur et fiabilité de la langue ; une seule page par site et par paquet (diversité)."""
+        from concurrent.futures import ThreadPoolExecutor
+
         rnd = random.Random(seed)
         total = self.total()
-        max_requests = max_requests or max(20, n // 10)
+        max_requests = max_requests or max(20, n // 5)
         out: list[dict] = []
         seen: set[str] = set()
-        for req in range(max_requests):
-            if len(out) >= n:
-                break
-            hosts: set[str] = set()
-            for r in self.rows(rnd.randrange(0, max(1, total - 100))):
-                url = r.get("url") or ""
-                host = (urlsplit(url).hostname or "").lower()
-                try:
-                    year = int((r.get("dump") or "CC-MAIN-0")[8:12])
-                except ValueError:
-                    year = 0
-                if (year < min_year or len(r.get("text") or "") < min_chars or (r.get("language_score") or 0) < min_lang
-                        or not host or host in hosts or url in seen or (accept and not accept(url))):
-                    continue
-                hosts.add(host)
-                seen.add(url)
-                out.append(r)
-            if req % 10 == 9:
-                say(f"FineWeb-2 : {len(out)} pages retenues après {req + 1} paquets…")
+        sent = 0
+        with ThreadPoolExecutor(max(1, parallel)) as pool:
+            while len(out) < n and sent < max_requests:
+                k = min(parallel, max_requests - sent)
+                offsets = [rnd.randrange(0, max(1, total - 100)) for _ in range(k)]
+                sent += k
+                for packet in pool.map(self._safe_rows, offsets):
+                    hosts: set[str] = set()
+                    for r in packet:
+                        url = r.get("url") or ""
+                        host = (urlsplit(url).hostname or "").lower()
+                        try:
+                            year = int((r.get("dump") or "CC-MAIN-0")[8:12])
+                        except ValueError:
+                            year = 0
+                        if (year < min_year or len(r.get("text") or "") < min_chars
+                                or (r.get("language_score") or 0) < min_lang
+                                or not host or host in hosts or url in seen or (accept and not accept(url))):
+                            continue
+                        hosts.add(host)
+                        seen.add(url)
+                        out.append(r)
+                if sent % 40 < k:
+                    say(f"FineWeb-2 : {min(len(out), n)} pages retenues après {sent} paquets…")
         return out[:n]
+
+    def _safe_rows(self, offset: int) -> list[dict]:
+        try:
+            return self.rows(offset)
+        except Exception:  # un paquet en échec est simplement ignoré
+            return []

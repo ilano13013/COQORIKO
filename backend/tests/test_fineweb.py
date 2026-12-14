@@ -52,7 +52,7 @@ def test_sample_filters_and_diversity():
                 row(offset + 4, score=0.5),                                     # langue douteuse
                 row(offset + 5)]
     get, calls = fake_service(rows_at)
-    out = FineWeb(get=get).sample(4, seed=1)
+    out = FineWeb(get=get).sample(4, seed=1, parallel=1)
     hosts = [urllib.parse.urlsplit(r["url"]).hostname for r in out]
     assert len(out) == 4 and len(calls) == 3  # taille + 2 paquets
     assert all(int(r["dump"][8:12]) >= 2022 and len(r["text"]) >= 400 for r in out)

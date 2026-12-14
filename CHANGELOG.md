@@ -16,6 +16,11 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
 
 - Migration 0002 : graphe de liens indexé par empreinte 64 bits de l'URL et tables `WITHOUT ROWID`
   (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
+- **Grand index (environ 100 000 pages)** : `essai-100k.bat` / `essai --grand-index` avec `essai/sites-etendu.txt`
+  (137 grands sites français, disponibilité dans Common Crawl vérifiée ; médias exclus en attendant l'avis sur le
+  droit voisin) + 60 000 pages FineWeb-2. Imports en arrière-plan : le moteur est utilisable tout de suite ;
+  trois sites importés à la fois ; FineWeb-2 par lots de 2 000 et paquets demandés en parallèle ; réglages propres
+  à chaque import (le filtre de sites et le plafond du robot du serveur ne sont plus modifiés).
 - **Import FineWeb-2** (`coqoriko importer --fineweb N`, `essai --import-fineweb N`) : pages françaises tirées
   au hasard dans les 360 millions du jeu, par paquets de 100 (service public de Hugging Face, rien à télécharger
   en bloc) ; filtres année, longueur, fiabilité de la langue, un site par paquet ; titre reconstruit depuis
