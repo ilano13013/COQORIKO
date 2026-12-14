@@ -20,7 +20,11 @@ Place nécessaire : environ 1 Go pour les logiciels, et environ 130 Ko par page 
 
 ## 2. Lancer l'essai
 
-Ouvrez un terminal **dans le dossier de COQORIKO** (Windows : clic droit dans le dossier →
+**Windows** : double-cliquez sur `essai.bat`. S'il indique que Python n'est pas installé, suivez
+ses consignes (python.org, case « Add python.exe to PATH » cochée), puis relancez-le. Le message
+« Python est introuvable… Microsoft Store » signifie la même chose : Python n'est pas encore installé.
+
+**macOS, Linux** (ou Windows en ligne de commande) : Ouvrez un terminal **dans le dossier de COQORIKO** (Windows : clic droit dans le dossier →
 « Ouvrir dans le terminal » ; macOS : Terminal, puis `cd` suivi du dossier glissé dans la fenêtre).
 
 ```
