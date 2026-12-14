@@ -1,0 +1,2 @@
+# Lanceurs Windows : fins de ligne CRLF obligatoires
+*.bat text eol=crlf
