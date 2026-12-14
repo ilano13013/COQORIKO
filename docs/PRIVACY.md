@@ -27,6 +27,9 @@ de recherches par mois et par espace client est enregistré (facturation, quota)
   (nécessaire seulement pour une réponse). Durée de conservation à fixer par l'opérateur
   (recommandation : 12 mois après clôture), purge à automatiser (non fait en V1).
 - **Proposition d'URL** (webmaster) : l'URL seulement.
+- **Demande de contact professionnelle** (page « pour votre site ») : nom, organisation, e-mail, téléphone et
+  site facultatifs, message, avec consentement explicite. Purge automatique après 3 ans ; suppression à la
+  demande depuis la Console (administrateur).
 
 ## Console d'administration
 Comptes nominatifs (identifiant, empreinte scrypt du mot de passe, secret TOTP), sessions

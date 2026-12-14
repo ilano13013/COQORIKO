@@ -11,6 +11,9 @@ Format inspiré de *Keep a Changelog* ; versionnage sémantique.
   API `/api/site/{clé}/search`, origines autorisées (CORS), quota et compteur mensuel des recherches.
   Onglet « Espaces clients » dans la Console et commande `coqoriko espace`.
   Documentation : `docs/MOTEUR_POUR_VOTRE_SITE.md`.
+- **Page commerciale** `/pour-votre-site` : démonstration en direct (espace choisi dans la Console), avantages,
+  étapes, tarifs (`frontend/src/lib/offre.ts`, à valider par l'éditeur), FAQ et formulaire de contact
+  (migration 0006, champ piège anti-robots, conservation 3 ans au plus). Demandes suivies dans la Console.
 
 ## [1.1.0] — 2026-12-09 — Premier index réel
 

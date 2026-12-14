@@ -83,6 +83,17 @@ Pour un client qui ne peut pas modifier ses pages : un lien ou un formulaire ver
   peut demander une exploration immédiate à l'opérateur (bouton **Explorer**).
 - Un `sitemap.xml` à jour accélère et complète l'exploration.
 
+## Page commerciale
+
+`/pour-votre-site` présente l'offre (lien dans l'en-tête et le pied de page). À faire avant la mise en ligne :
+- valider les prix, volumes et conditions dans `frontend/src/lib/offre.ts` (ce sont des propositions) ;
+- renseigner le vrai domaine et l'adresse de contact dans `brand/brand.json` ;
+- choisir l'espace montré en démonstration : bouton **☆ Démo** dans l'onglet Espaces clients
+  (idéalement le site d'un premier client, avec son accord, ou votre propre site).
+
+Les demandes du formulaire apparaissent dans la Console, onglet **Espaces clients**, section
+**Demandes de contact**. Aucun e-mail n'est envoyé automatiquement : consultez la Console régulièrement.
+
 ## Pas encore disponible
 - Documents privés ou intranet (nécessiterait une exploration authentifiée et un index séparé par client).
 - Réglage du classement par client (mise en avant de pages, synonymes métier).

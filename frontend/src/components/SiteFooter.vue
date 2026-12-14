@@ -5,6 +5,7 @@ import { t } from '@/lib/i18n'
   <footer class="ft">
     <div class="row top"><span>France <span aria-hidden="true">🇫🇷</span></span><span class="sig">Français par nature. Universel par ambition.</span></div>
     <nav class="row links" aria-label="Pied de page">
+      <RouterLink to="/pour-votre-site"><b>COQORIKO pour votre site</b></RouterLink>
       <RouterLink to="/confidentialite">{{ t.privacy }}</RouterLink>
       <RouterLink to="/independance">{{ t.independence }}</RouterLink>
       <RouterLink to="/classement">Classement</RouterLink>

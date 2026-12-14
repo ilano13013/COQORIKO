@@ -74,6 +74,9 @@ const newUser = ref({ username: '', password: '', role: 'operator' })
 const created = ref<Any | null>(null)
 const espaces = ref<Any[]>([])
 const espCode = ref<Any | null>(null)
+const demoCle = ref<string | null>(null)
+const contacts = ref<Any[]>([])
+const contactFiltre = ref('actives')
 const newEsp = ref({ nom: '', domaines: '', origines: '', couleur: '#002395', quota: 0 })
 const lines = (v: string) => v.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean)
 const origin = window.location.origin
@@ -93,6 +96,8 @@ async function loadTab() {
     if (me.value.role !== 'viewer') removals.value = (await act(() => api<Any>('/api/admin/removals')))?.demandes || []
   } else if (t === 'espaces') {
     espaces.value = (await act(() => api<Any>('/api/admin/espaces')))?.espaces || []
+    demoCle.value = (await act(() => api<Any>('/api/admin/offre/demo')))?.demo_cle ?? null
+    if (can('operator')) contacts.value = (await act(() => api<Any>('/api/admin/contacts', { params: { statut: contactFiltre.value } })))?.demandes || []
   } else if (t === 'journaux') {
     crawlLog.value = (await act(() => api<Any>('/api/admin/logs/crawl', { params: { limit: 200 } })))?.journal || []
     if (me.value.role === 'admin') audit.value = (await act(() => api<Any>('/api/admin/logs/audit')))?.journal || []
@@ -135,6 +140,15 @@ async function delEsp(e: Any) {
   if (espCode.value?.id === e.id) espCode.value = null
   loadTab()
 }
+const setDemo = (id: number | null) => act(() => api(`/api/admin/offre/demo`, { method: 'PUT', body: { espace_id: id } }),
+  id === null ? 'Démonstration retirée de la page commerciale.' : 'Démonstration de la page commerciale mise à jour.').then(loadTab)
+const setContact = (id: number, statut: string) => act(() => api(`/api/admin/contacts/${id}`, { method: 'POST', body: { statut } })).then(loadTab)
+async function delContact(c: Any) {
+  if (!window.confirm(`Supprimer définitivement la demande de ${c.nom} (${c.organisation}) ?`)) return
+  await act(() => api(`/api/admin/contacts/${c.id}`, { method: 'DELETE' }), 'Demande supprimée.')
+  loadTab()
+}
+watch(contactFiltre, () => loadTab())
 const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => { flash.value = 'Copié.' })
 const can = (r: string) => !!me.value && ({ viewer: 0, operator: 1, admin: 2 } as Any)[me.value.role] >= ({ viewer: 0, operator: 1, admin: 2 } as Any)[r]
 </script>
@@ -266,6 +280,8 @@ const can = (r: string) => !!me.value && ({ viewer: 0, operator: 1, admin: 2 } a
                   <button class="btn btn-sm" @click="exploreEsp(e.id)">Explorer</button>
                   <button class="btn btn-sm" @click="putEsp(e.id, { actif: !e.actif }, e.actif ? 'Espace désactivé.' : 'Espace activé.')">{{ e.actif ? 'Désactiver' : 'Activer' }}</button>
                   <button class="btn btn-sm" @click="putEsp(e.id, { nouvelle_cle: true }, 'Nouvelle clé créée : mettez à jour le code du site.')">Nouvelle clé</button>
+                  <button v-if="demoCle === e.cle" class="btn btn-sm" title="Retirer de la page commerciale" @click="setDemo(null)">★ Démo</button>
+                  <button v-else class="btn btn-sm btn-ghost" title="Montrer cet espace en démonstration sur la page commerciale" @click="setDemo(e.id)">☆ Démo</button>
                 </template>
                 <button v-if="can('admin')" class="btn btn-sm btn-danger" @click="delEsp(e)">Supprimer</button>
               </div></td></tr>
@@ -278,6 +294,20 @@ const can = (r: string) => !!me.value && ({ viewer: 0, operator: 1, admin: 2 } a
           <p class="small">2. Page de résultats hébergée (lien ou formulaire existant du site, paramètre <code>q</code>) :</p>
           <pre class="code">{{ origin }}/site/{{ espCode.cle }}?q=</pre>
           <a class="btn btn-sm" :href="`/site/${espCode.cle}`" target="_blank" rel="noopener">Ouvrir la page</a>
+        </div>
+        <div v-if="can('operator')" class="card pad"><h2>Demandes de contact <span class="muted small">(page <a href="/pour-votre-site" target="_blank" rel="noopener">pour votre site</a>)</span></h2>
+          <div class="row"><select v-model="contactFiltre" class="input sm"><option value="actives">À traiter</option><option value="traitee">Traitées</option>
+            <option value="archivee">Archivées</option><option value="toutes">Toutes</option></select></div>
+          <div class="scroll"><table class="table"><thead><tr><th>Date</th><th>Contact</th><th>Site · formule</th><th>Message</th><th>Statut</th><th></th></tr></thead><tbody>
+            <tr v-for="c in contacts" :key="c.id">
+              <td class="num">{{ formatDate(c.created_at) }}</td>
+              <td><b>{{ c.organisation }}</b><br>{{ c.nom }}<br><a :href="`mailto:${c.email}`">{{ c.email }}</a><span v-if="c.telephone"><br>{{ c.telephone }}</span></td>
+              <td class="brk small">{{ c.site || '—' }}<br>{{ c.formule || '—' }}</td>
+              <td class="brk small msg">{{ c.message }}</td>
+              <td><select class="input sm" :value="c.statut" @change="setContact(c.id, ($event.target as HTMLSelectElement).value)">
+                <option value="nouvelle">nouvelle</option><option value="en-cours">en cours</option><option value="traitee">traitée</option><option value="archivee">archivée</option></select></td>
+              <td><button v-if="can('admin')" class="btn btn-sm btn-danger" @click="delContact(c)">Supprimer</button></td></tr>
+            <tr v-if="!contacts.length"><td colspan="6" class="muted">Aucune demande.</td></tr></tbody></table></div>
         </div>
         <form v-if="can('operator')" class="card pad stack" @submit.prevent="addEsp"><h2>Nouvel espace client</h2>
           <div class="field"><label for="en">Nom du client</label><input id="en" v-model="newEsp.nom" class="input" maxlength="120" required placeholder="Mairie de …" /></div>
@@ -329,6 +359,7 @@ const can = (r: string) => !!me.value && ({ viewer: 0, operator: 1, admin: 2 } a
 .body { padding: 1rem 1.2rem 3rem; max-width: 1280px; margin: 0 auto; }
 .tabs { display: flex; gap: .3rem; overflow-x: auto; margin-bottom: 1rem; }
 .tab { border: 0; background: transparent; padding: .55rem .9rem; border-radius: 10px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.msg { max-width: 28rem; white-space: pre-wrap; }
 .swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; vertical-align: middle; }
 .acts { display: flex; flex-wrap: wrap; gap: .3rem; }
 .code { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: .7rem; overflow-x: auto; font-size: .85rem; white-space: pre; }

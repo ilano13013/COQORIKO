@@ -18,6 +18,7 @@ from ..bot.urls import normalize_url
 from ..config import BRAND
 from ..core import Core
 from ..espaces import Espace
+from ..settings_store import get_setting
 from ..shield.ratelimit import RateLimiter
 from ..sources.wikipedia import Wikipedia
 from . import admin
@@ -54,6 +55,21 @@ class FeedbackIn(BaseModel):
     rank: int | None = Field(default=None, ge=1, le=1000)
     grade: int | None = Field(default=None, ge=0, le=2)
     comment: str = Field(default="", max_length=1000)
+
+
+class ContactIn(BaseModel):
+    nom: str = Field(min_length=2, max_length=120)
+    organisation: str = Field(min_length=2, max_length=160)
+    email: str = Field(min_length=6, max_length=254, pattern=r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
+    telephone: str = Field(default="", max_length=30, pattern=r"^[0-9 +().-]*$")
+    site: str = Field(default="", max_length=300)
+    formule: str = Field(default="", max_length=40)
+    message: str = Field(default="", max_length=3000)
+    consentement: bool
+    site_web: str = Field(default="", max_length=300)  # champ piège invisible : rempli seulement par les robots
+
+
+CONTACT_RETENTION_S = 3 * 365 * 86400
 
 
 class AskIn(BaseModel):
@@ -146,7 +162,8 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
         path = request.url.path
         if path.startswith("/api/") and not path.startswith(("/api/favicon/", "/api/wiki/vignette", "/api/docs", "/api/openapi")):
             ip = client_ip(request, s.trusted_proxies)
-            lim = heavy_limiter if path.startswith(("/api/ai/", "/api/report", "/api/removal", "/api/submit", "/api/admin/login")) \
+            lim = heavy_limiter if path.startswith(("/api/ai/", "/api/report", "/api/removal", "/api/submit", "/api/admin/login",
+                                                                   "/api/contact")) \
                 and request.method == "POST" else limiter
             if not lim.allow(ip):
                 return JSONResponse({"detail": "Trop de requêtes. Réessayez dans un instant."}, status_code=429,
@@ -362,6 +379,29 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
             "took_ms": res.took_ms, "corrected_query": res.corrected_query, "suggested_query": res.suggested_query,
             "related": res.related, "results": [{k: r.get(k) for k in keep} for r in res.results],
         }, headers=headers)
+
+    # ------------------------------------------------------- page commerciale
+    @app.get("/api/offre", tags=["moteur pour votre site"])
+    def offre():
+        """Espace de démonstration affiché sur la page « COQORIKO pour votre site » (choisi dans la Console)."""
+        cle = get_setting(core.db, "offre.demo_cle")
+        esp = core.espaces.by_key(cle) if cle else None
+        return {"demo": {"cle": esp.cle, "nom": esp.nom, "domaines": list(esp.domaines)} if esp and esp.actif else None}
+
+    @app.post("/api/contact", tags=["moteur pour votre site"], status_code=201)
+    def contact(body: ContactIn):
+        if not body.consentement:
+            raise HTTPException(422, "Merci d'accepter que vos coordonnées soient utilisées pour vous répondre.")
+        if body.site_web:
+            return {"ok": True}  # robot : réponse identique, rien n'est enregistré
+        now = time.time()
+        core.db.execute("DELETE FROM demandes_contact WHERE created_at < ?", (now - CONTACT_RETENTION_S,))
+        core.db.insert(
+            "INSERT INTO demandes_contact(created_at, nom, organisation, email, telephone, site, formule, message, statut) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'nouvelle')",
+            (now, body.nom.strip(), body.organisation.strip(), body.email.strip(), body.telephone.strip(),
+             body.site.strip(), body.formule.strip(), body.message.strip()))
+        return {"ok": True}
 
     app.include_router(admin.router(core, assistant))
 

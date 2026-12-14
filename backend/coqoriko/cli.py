@@ -357,12 +357,16 @@ def _espace_demo(core, a) -> None:
     if esp is None:
         esp = sv.create(a.nom or f"Démo — {host}", [host], None, a.couleur or "#002395")
         print(f"Espace de démonstration créé pour {host}.")
+    from .settings_store import set_setting
+
+    set_setting(core.db, "offre.demo_cle", esp.cle)  # démonstration aussi sur la page commerciale
     cond, params = domain_sql(esp.domaines)
     n = core.db.scalar(f"SELECT COUNT(*) AS n FROM documents WHERE indexed_at IS NOT NULL AND {cond}", params, default=0)
     base = core.settings.public_base_url.rstrip("/")
     url = f"{base}/site/{esp.cle}"
     print(f"Espace « {esp.nom} » : recherche limitée à {host} ({n} pages indexées).")
     print(f"Page de résultats hébergée : {url}")
+    print(f"Page commerciale (avec cette démonstration) : {base}/pour-votre-site")
     print("Code du widget pour un vrai site :")
     print(_espace_code(core, esp).split("\n", 1)[1].rsplit("\n", 1)[0])
     try:

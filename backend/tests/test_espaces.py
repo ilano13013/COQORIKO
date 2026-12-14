@@ -124,3 +124,51 @@ def test_console_espaces(crawled, sites):
 def test_seed_urls(core):
     esp = core.espaces.create("Mairie", ["mairie.fr", "agenda.ville.fr"])
     assert seed_urls(esp) == ["https://mairie.fr/", "https://www.mairie.fr/", "https://agenda.ville.fr/"]
+
+
+def test_page_commerciale_contact_et_demo(crawled, sites):
+    app = create_app(crawled)
+    with TestClient(app) as c:
+        c.core = crawled
+        assert c.get("/api/offre").json() == {"demo": None}
+        ok = {"nom": "Camille Martin", "organisation": "Mairie de Test", "email": "c.martin@mairie-test.fr",
+              "site": "www.mairie-test.fr", "formule": "Pro", "message": "Bonjour", "consentement": True}
+        assert c.post("/api/contact", json=ok).status_code == 201
+        assert c.post("/api/contact", json={**ok, "consentement": False}).status_code == 422
+        assert c.post("/api/contact", json={**ok, "email": "pas-une-adresse"}).status_code == 422
+        assert c.post("/api/contact", json={**ok, "nom": "x"}).status_code == 422
+        # champ piège rempli (robot) : même réponse, rien d'enregistré
+        assert c.post("/api/contact", json={**ok, "site_web": "http://spam.example"}).status_code == 201
+        assert crawled.db.scalar("SELECT COUNT(*) AS n FROM demandes_contact", default=0) == 1
+
+        assert c.get("/api/admin/contacts").status_code == 401
+        csrf = login(c)
+        h = {"X-CSRF-Token": csrf}
+        d = c.get("/api/admin/contacts").json()
+        assert d["nouvelles"] == 1 and d["demandes"][0]["organisation"] == "Mairie de Test"
+        cid = d["demandes"][0]["id"]
+        assert c.post(f"/api/admin/contacts/{cid}", json={"statut": "traitee"}, headers=h).status_code == 200
+        assert c.get("/api/admin/contacts").json()["demandes"] == []  # plus « à traiter »
+        assert len(c.get("/api/admin/contacts", params={"statut": "traitee"}).json()["demandes"]) == 1
+        assert c.post(f"/api/admin/contacts/{cid}", json={"statut": "n'importe"}, headers=h).status_code == 422
+        assert c.delete(f"/api/admin/contacts/{cid}", headers=h).status_code == 200
+        assert crawled.db.scalar("SELECT COUNT(*) AS n FROM demandes_contact", default=0) == 0
+
+        esp = crawled.espaces.create("Démo", [sites.base_a])
+        assert c.put("/api/admin/offre/demo", json={"espace_id": esp.id}, headers=h).json()["demo_cle"] == esp.cle
+        assert c.get("/api/offre").json()["demo"] == {"cle": esp.cle, "nom": "Démo", "domaines": [esp.domaines[0]]}
+        crawled.espaces.update(esp.id, actif=False)
+        assert c.get("/api/offre").json() == {"demo": None}  # espace désactivé : plus de démonstration
+        assert c.put("/api/admin/offre/demo", json={"espace_id": None}, headers=h).json()["demo_cle"] is None
+        assert c.put("/api/admin/offre/demo", json={"espace_id": 9999}, headers=h).status_code == 404
+
+
+def test_contact_purge_apres_trois_ans(crawled):
+    import time
+
+    crawled.db.execute("INSERT INTO demandes_contact(created_at, nom, organisation, email) VALUES (?, 'A', 'B', 'a@b.fr')",
+                       (time.time() - 4 * 365 * 86400,))
+    with TestClient(create_app(crawled)) as c:
+        assert c.post("/api/contact", json={"nom": "Nouveau", "organisation": "Org", "email": "n@org.fr",
+                                            "consentement": True}).status_code == 201
+    assert [r["nom"] for r in crawled.db.query("SELECT nom FROM demandes_contact")] == ["Nouveau"]

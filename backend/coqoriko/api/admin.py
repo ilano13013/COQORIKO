@@ -76,6 +76,14 @@ class EspaceIn(BaseModel):
     nouvelle_cle: bool = False
 
 
+class ContactStatutIn(BaseModel):
+    statut: str = Field(pattern="^(nouvelle|en-cours|traitee|archivee)$")
+
+
+class DemoIn(BaseModel):
+    espace_id: int | None = None
+
+
 class EvalIn(BaseModel):
     weights: dict[str, float] | None = None
 
@@ -438,6 +446,49 @@ def router(core: Core, assistant) -> APIRouter:
         n = core.make_crawler().add_seeds(urls, 1.0)
         audit(db, sess["username"], "espace-exploration", {"id": eid, "urls": urls})
         return {"recues": len(urls), "nouvelles": n}
+
+    @r.put("/offre/demo")
+    def offre_demo(body: DemoIn, sess: dict = Depends(operator)):
+        """Choisit l'espace présenté en démonstration sur la page commerciale (None : aucune démonstration)."""
+        cle = None
+        if body.espace_id is not None:
+            cle = _esp_or_404(body.espace_id).cle
+        set_setting(db, "offre.demo_cle", cle)
+        audit(db, sess["username"], "offre-demo", {"espace_id": body.espace_id})
+        return {"demo_cle": cle}
+
+    @r.get("/offre/demo")
+    def offre_demo_get(sess: dict = Depends(viewer)):
+        return {"demo_cle": get_setting(db, "offre.demo_cle")}
+
+    # ------------------------------------------------ demandes de contact
+    @r.get("/contacts")
+    def contacts(statut: str = Query("actives", pattern="^(actives|nouvelle|en-cours|traitee|archivee|toutes)$"),
+                 sess: dict = Depends(operator)):
+        if statut == "toutes":
+            rows = db.query("SELECT * FROM demandes_contact ORDER BY created_at DESC LIMIT 500")
+        elif statut == "actives":
+            rows = db.query("SELECT * FROM demandes_contact WHERE statut IN ('nouvelle','en-cours') "
+                            "ORDER BY created_at DESC LIMIT 500")
+        else:
+            rows = db.query("SELECT * FROM demandes_contact WHERE statut = ? ORDER BY created_at DESC LIMIT 500", (statut,))
+        nouvelles = db.scalar("SELECT COUNT(*) AS n FROM demandes_contact WHERE statut = 'nouvelle'", default=0)
+        return {"demandes": rows, "nouvelles": nouvelles}
+
+    @r.post("/contacts/{cid}")
+    def contact_statut(cid: int, body: ContactStatutIn, sess: dict = Depends(operator)):
+        if not db.execute("UPDATE demandes_contact SET statut = ? WHERE id = ?", (body.statut, cid)):
+            raise HTTPException(404, "Demande introuvable.")
+        audit(db, sess["username"], "contact-statut", {"id": cid, "statut": body.statut})
+        return {"ok": True}
+
+    @r.delete("/contacts/{cid}")
+    def contact_delete(cid: int, sess: dict = Depends(admin)):
+        """Effacement (droit à l'effacement RGPD ou fin de la relation)."""
+        if not db.execute("DELETE FROM demandes_contact WHERE id = ?", (cid,)):
+            raise HTTPException(404, "Demande introuvable.")
+        audit(db, sess["username"], "contact-suppression", {"id": cid})
+        return {"ok": True}
 
     @r.get("/users")
     def users(sess: dict = Depends(admin)):

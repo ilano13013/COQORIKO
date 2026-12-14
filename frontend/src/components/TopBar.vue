@@ -8,6 +8,7 @@ import Icon from './Icon.vue'
   <header class="topbar">
     <RouterLink to="/independance" class="made"><span aria-hidden="true">🇫🇷</span> {{ t.madeIn }}</RouterLink>
     <nav class="right" aria-label="Navigation principale">
+      <RouterLink to="/pour-votre-site" class="lnk pro">Pour votre site</RouterLink>
       <RouterLink to="/mission" class="lnk">{{ t.mission }}</RouterLink>
       <button class="icon-btn" :aria-label="t.theme" :title="t.theme" @click="toggleTheme">
         <Icon :name="prefs.theme === 'dark' ? 'sun' : 'moon'" />
@@ -25,5 +26,7 @@ import Icon from './Icon.vue'
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%;
   border: 0; background: transparent; color: var(--accent); cursor: pointer; }
 .icon-btn:hover { background: var(--surface-2); text-decoration: none; }
+.pro { font-weight: 600; color: var(--accent); }
+@media (max-width: 560px) { .pro { display: none; } }
 @media (max-width: 420px) { .lnk { display: none; } }
 </style>
