@@ -4,6 +4,7 @@
     python essai.py                      (Windows : py essai.py)
     python essai.py --pages-par-site 100 (exploration plus courte)
     python essai.py --sans-exploration   (relancer sans explorer, avec l'index déjà constitué)
+    python essai.py --import-cc 500      (importer d'abord 500 pages par site depuis Common Crawl : rapide)
 
 Prérequis gratuit : Python 3.11 ou plus récent (python.org) — sous Windows, essai.bat l'installe tout seul.
 Node.js (nodejs.org) n'est nécessaire que si l'interface n'est pas déjà construite (frontend/dist).

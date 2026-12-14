@@ -5,7 +5,7 @@
 # Encyclopédie
 fr.wikipedia.org
 # Administration et statistiques publiques
-www.service-public.fr
+www.service-public.gouv.fr
 www.vie-publique.fr
 www.insee.fr
 www.culture.gouv.fr

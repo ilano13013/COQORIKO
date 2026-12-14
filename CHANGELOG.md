@@ -16,6 +16,11 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
 
 - Migration 0002 : graphe de liens indexé par empreinte 64 bits de l'URL et tables `WITHOUT ROWID`
   (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
+- **Import Common Crawl** (`coqoriko importer`, `essai --import-cc N`) : pages déjà archivées par l'archive
+  publique du web, lues par requêtes partielles sur les fichiers publics (index trié parcouru par dichotomie,
+  sans dépendre du serveur d'index souvent saturé), puis traitées comme une exploration : robots.txt actuel
+  vérifié en direct, noindex, plafond, doublons, liens. Pages réparties sur tout le site.
+- Liste d'essai : service-public.fr remplacé par www.service-public.gouv.fr (redirection bloquée par le filtre de sites).
 - **Wikipédia en direct** (sans rien stocker sur le disque) : articles insérés dans les résultats, fiche à droite
   quand l'article correspond à la recherche (bloc remonté en tête si l'index local n'a pas ce sujet), recherches
   associées ; accueil « À la une » (plus consultés, actualités, éphéméride, image du jour). Requêtes et vignettes

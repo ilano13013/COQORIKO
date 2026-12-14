@@ -100,6 +100,33 @@ def read_sites(path: str) -> list[str]:
     return out
 
 
+def _import_cc(core, sites: list[str], pages: int, crawl: str | None, lang: str | None, subdomains: bool) -> None:
+    from urllib.parse import urlsplit
+
+    from .rank.authority import compute_authority
+    from .sources.cc_import import import_site
+
+    hosts = list(dict.fromkeys((urlsplit(u if "://" in u else "https://" + u).hostname or "").lower() for u in sites))
+    print(f"Import depuis Common Crawl (archive publique du web) : {len(hosts)} site(s), jusqu'à {pages} pages chacun.")
+    total = 0
+    for h in filter(None, hosts):
+        try:
+            total += asyncio.run(import_site(core, h, pages, crawl, lang, subdomains))["indexees"]
+        except Exception as e:  # un site en échec n'arrête pas les autres
+            print(f"{h} : import impossible ({e}).")
+    if total:
+        print("Calcul de l'autorité :", compute_authority(core.db))
+        core.lang.refresh(force=True)
+    print(f"Import terminé : {total} pages ajoutées à l'index.")
+
+
+def cmd_importer(a):
+    sites = list(a.site or []) + (read_sites(a.fichier) if a.fichier else [])
+    if not sites:
+        raise SystemExit("Indiquez au moins un site (--site www.exemple.fr) ou un fichier (--fichier essai/sites.txt).")
+    _import_cc(_core(), sites, a.pages, a.archive, None if a.langue == "toutes" else a.langue, a.sous_domaines)
+
+
 def cmd_essai(a):
     """Essai local : explore les sites choisis, ouvre le moteur et active la notation des résultats."""
     import os
@@ -121,6 +148,9 @@ def cmd_essai(a):
     core = _core()
     from .bot.crawler import set_crawler_state
 
+    if sites and a.import_cc:
+        _import_cc(core, sites, a.import_cc, None, "fra", False)
+        s.crawl_max_pages_per_domain = a.pages_par_site
     if sites:
         core.make_crawler().add_seeds(sites, 1.0)
         set_crawler_state(core.db, "running")
@@ -286,7 +316,17 @@ def main(argv=None):
     sp.add_argument("--port", type=int, default=8080)
     sp.add_argument("--sans-exploration", action="store_true", help="ne pas explorer, utiliser l'index existant")
     sp.add_argument("--sans-navigateur", action="store_true", help="ne pas ouvrir le navigateur")
+    sp.add_argument("--import-cc", type=int, default=0, metavar="N",
+                    help="importer d'abord jusqu'à N pages par site depuis Common Crawl (rapide ; environ 130 Ko par page)")
     sp.set_defaults(f=cmd_essai)
+    sp = sub.add_parser("importer", help="importer des pages archivées par Common Crawl (archive publique du web)")
+    sp.add_argument("--site", action="append", help="site à importer (répétable), ex. www.service-public.gouv.fr")
+    sp.add_argument("--fichier", help="fichier de sites (un par ligne), ex. essai/sites.txt")
+    sp.add_argument("--pages", type=int, default=1000, help="pages au plus par site (défaut 1000)")
+    sp.add_argument("--langue", default="fra", help="code ISO 639-3 (fra) ou « toutes »")
+    sp.add_argument("--sous-domaines", action="store_true", help="inclure les sous-domaines du site")
+    sp.add_argument("--archive", help="collection Common Crawl (défaut : la plus récente), ex. CC-MAIN-2026-47")
+    sp.set_defaults(f=cmd_importer)
     sp = sub.add_parser("avis", help="exporter les avis du mode essai")
     sp.add_argument("--dossier", default=".", help="dossier où écrire le rapport et le jeu de jugements")
     sp.set_defaults(f=cmd_avis)

@@ -60,8 +60,9 @@ Commandes principales (`.venv/bin/python -m coqoriko <commande>`) :
 | `search "requête"` | recherche en ligne de commande |
 | `admin-create NOM --role admin` | crée un compte de console (affiche le secret TOTP) |
 | `bench [--qrels fichier]` | NDCG@10, MRR, P@5, P@10, rappel, latences |
-| `essai [--sites fichier] [--pages-par-site N]` | essai local avec notation des résultats |
+| `essai [--sites fichier] [--pages-par-site N] [--import-cc N]` | essai local avec notation des résultats |
 | `avis --dossier D` | exporte les avis du mode essai (.md et .json) |
+| `importer --site HÔTE [--pages N]` | importe des pages archivées par Common Crawl (robots.txt actuel vérifié) |
 | `stats`, `remove URL`, `backup` | exploitation |
 
 ## Tests

@@ -50,8 +50,19 @@ Options utiles :
 |---|---|
 | `python essai.py --pages-par-site 100` | Essai plus court |
 | `python essai.py --pages-par-site 1000` | Index plus riche (les pages déjà vues sont conservées) |
+| `python essai.py --import-cc 500` (Windows : `essai.bat --import-cc 500`) | Avant de démarrer, importe jusqu'à 500 pages par site depuis Common Crawl : en quelques minutes au lieu de plusieurs heures (environ 65 Mo par site) |
 | `python essai.py --sans-exploration` | Relancer le moteur sans explorer |
 | `python essai.py --port 8090` | Si le port 8080 est déjà pris |
+
+### Common Crawl et Wikipédia
+
+- **Wikipédia** est interrogée en direct pendant la recherche : articles et fiche à droite des résultats,
+  sans rien stocker sur le disque.
+- **Common Crawl** (<https://commoncrawl.org>) est une archive publique et gratuite du web. Avec
+  `--import-cc`, COQORIKO y lit les pages déjà archivées de vos sites (seulement les morceaux utiles, par
+  requêtes partielles) au lieu d'attendre son robot (une page par seconde et par site). Chaque page passe par
+  le même traitement que l'exploration : le robots.txt *actuel* du site est vérifié en direct, les pages
+  `noindex` sont écartées. Les pages importées occupent de la place sur le disque (environ 130 Ko par page).
 
 ## 3. Choisir les sites
 
