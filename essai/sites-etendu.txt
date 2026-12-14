@@ -2,7 +2,9 @@
 # Une adresse par ligne ; les lignes commençant par # sont ignorées.
 # Les pages de ces sites sont importées depuis Common Crawl quand l'archive en contient (vérifié le
 # 14/12/2026 : environ 76 sites sur 136) ; les autres sont explorés directement par COQORIKOBot.
-# Médias et éditeurs de presse volontairement absents : droit voisin (art. L218-2 CPI) à faire valider.
+# Presse : très courts extraits seulement, ni images ni reprise par COQORIKO AI (droit voisin, voir
+# backend/coqoriko/press.py) ; la plupart des journaux refusent Common Crawl : ils sont explorés par COQORIKOBot
+# si leur robots.txt l'accepte.
 
 # Services publics et institutions
 www.service-public.gouv.fr
@@ -160,3 +162,84 @@ linuxfr.org
 fr.wiktionary.org
 eduscol.education.fr
 www.gouvernement.fr
+
+# Presse et médias (très courts extraits)
+www.lemonde.fr
+www.lefigaro.fr
+www.liberation.fr
+www.leparisien.fr
+www.francetvinfo.fr
+www.20minutes.fr
+www.ouest-france.fr
+www.lesechos.fr
+www.latribune.fr
+www.lexpress.fr
+www.lepoint.fr
+www.nouvelobs.com
+www.marianne.net
+www.humanite.fr
+www.la-croix.com
+www.lequipe.fr
+www.rfi.fr
+www.france24.com
+www.radiofrance.fr
+www.franceinter.fr
+www.franceculture.fr
+www.francebleu.fr
+www.tf1info.fr
+www.bfmtv.com
+www.europe1.fr
+www.rtl.fr
+www.lci.fr
+www.challenges.fr
+www.capital.fr
+www.huffingtonpost.fr
+www.slate.fr
+www.konbini.com
+www.lavoixdunord.fr
+www.ladepeche.fr
+www.sudouest.fr
+www.leprogres.fr
+www.ledauphine.com
+www.dna.fr
+www.estrepublicain.fr
+www.nicematin.com
+www.letelegramme.fr
+www.midilibre.fr
+www.courrierinternational.com
+www.futura-sciences.com
+www.sciencesetavenir.fr
+www.numerama.com
+www.01net.com
+www.frandroid.com
+www.journaldugeek.com
+www.lemondeinformatique.fr
+www.zdnet.fr
+www.allocine.fr
+www.telerama.fr
+www.arte.tv
+www.tv5monde.com
+www.60millions-mag.com
+www.journaldesfemmes.fr
+www.marieclaire.fr
+www.elle.fr
+www.geo.fr
+www.nationalgeographic.fr
+www.lesinrocks.com
+www.rtbf.be
+www.lesoir.be
+www.ledevoir.com
+www.lapresse.ca
+www.letemps.ch
+www.mediapart.fr
+www.public.fr
+www.parismatch.com
+www.franceinfo.fr
+www.lalsace.fr
+www.republicain-lorrain.fr
+www.lanouvellerepublique.fr
+www.larepubliquedespyrenees.fr
+www.charentelibre.fr
+www.lamontagne.fr
+www.paris-normandie.fr
+www.corsematin.com

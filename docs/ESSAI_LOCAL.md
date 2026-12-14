@@ -48,9 +48,12 @@ Au lancement suivant, l'exploration reprend où elle s'était arrêtée.
 
 **Windows** : double-cliquez sur `essai-100k.bat`. Ailleurs : `python essai.py --sites essai/sites-etendu.txt --grand-index`.
 
-- 137 grands sites français d'intérêt général (`essai/sites-etendu.txt` : services publics, savoirs, sciences,
-  villes, santé, sport, associations, informatique) : jusqu'à 600 pages par site depuis Common Crawl quand
-  l'archive en contient, exploration directe par COQORIKOBot sinon ;
+- 216 grands sites français (`essai/sites-etendu.txt` : services publics, savoirs, sciences, villes, santé,
+  sport, associations, informatique, **presse**) : jusqu'à 600 pages par site depuis Common Crawl quand
+  l'archive en contient, exploration directe par COQORIKOBot sinon (la plupart des journaux refusent
+  Common Crawl) ;
+- presse : très courts extraits seulement (110 caractères), ni images ni reprise par COQORIKO AI — précaution
+  liée au droit voisin des éditeurs (art. L211-3-1 et L218-2 CPI), à faire valider par un juriste ;
 - 60 000 pages françaises variées tirées dans FineWeb-2.
 
 Le moteur s'ouvre **tout de suite** : l'import se fait en arrière-plan et les pages apparaissent au fil de

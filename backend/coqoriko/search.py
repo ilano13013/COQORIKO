@@ -13,6 +13,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from .press import PRESS_SNIPPET_CHARS, is_press
 from .db import Database
 from .index.engine import IndexEngine
 from .metrics import SearchMetrics
@@ -343,10 +344,12 @@ class SearchService:
             contents = self._contents([s.doc_id for s in page_items], SNIPPET_CHARS)
             for s in page_items:
                 d = s.doc
-                if d.get("nosnippet"):
+                press = is_press(d["domain"])
+                if d.get("nosnippet") or (press and PRESS_SNIPPET_CHARS == 0):
                     snippet, segs = "", []
-                else:
-                    snippet, segs = make_snippet(contents.get(s.doc_id, ""), d.get("description") or "", qterms)
+                else:  # presse : très court extrait seulement (droit voisin, voir press.py)
+                    snippet, segs = make_snippet(contents.get(s.doc_id, ""), d.get("description") or "", qterms,
+                                                 **({"max_len": PRESS_SNIPPET_CHARS} if press else {}))
                 item = {
                     "id": s.doc_id, "url": d["url"], "domain": d["domain"], "title": d.get("title") or d["url"],
                     "title_segments": _highlight_segments(d.get("title") or d["url"], qterms),
@@ -555,6 +558,8 @@ class SearchService:
                 continue
             seen.add(r["url"])
             score, d = rank[r["doc_id"]]
+            if is_press(d["domain"]):
+                continue  # images de presse : non reprises (droit voisin et droit d'auteur des photographes)
             alt_terms = set(analyze(r["alt"] or ""))
             bonus = len(alt_terms & qterms) / max(len(qterms), 1)
             out.append((score * (1 + bonus) + bonus, {

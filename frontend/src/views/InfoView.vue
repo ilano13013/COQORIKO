@@ -62,6 +62,9 @@ const ua = `Mozilla/5.0 (compatible; ${brand.botName}/${brand.botVersion}; +http
             données <a href="https://huggingface.co/datasets/HuggingFaceFW/fineweb-2" rel="noopener noreferrer">FineWeb-2</a>
             (Hugging Face, licence <a href="https://opendatacommons.org/licenses/by/1-0/" rel="noopener noreferrer license">ODC-By 1.0</a>),
             lui-même issu de Common Crawl. Les articles de Wikipédia (CC BY-SA 4.0) sont interrogés en direct.</p>
+          <p>Pour les publications de presse (droit voisin des éditeurs, articles L211-3-1 et L218-2 du code de la
+            propriété intellectuelle), COQORIKO n'affiche que le titre, le lien et un très court extrait ; leurs images
+            ne sont pas reprises et leurs textes ne servent pas aux réponses de COQORIKO AI.</p>
           <h2>Ce que nous ne prétendons pas</h2>
           <p>Une souveraineté matérielle absolue n'existe pas : les serveurs, processeurs et systèmes d'exploitation
             reposent sur des chaînes industrielles mondiales. Notre engagement porte sur l'indépendance opérationnelle :

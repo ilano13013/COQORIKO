@@ -16,8 +16,11 @@ Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, cul
 
 - Migration 0002 : graphe de liens indexé par empreinte 64 bits de l'URL et tables `WITHOUT ROWID`
   (SQLite) ; base réelle 237 → 154 Mo (−35 %) sans changement de pertinence ni de latence mesurable.
+- **Presse** : 79 sites de presse et médias ajoutés à la liste étendue (216 sites). Par précaution (droit voisin,
+  art. L211-3-1 et L218-2 CPI) : très court extrait (110 caractères, `COQORIKO_PRESS_SNIPPET`), pas d'images dans
+  l'onglet Images, pas de reprise dans COQORIKO AI. Liste des domaines de presse : `coqoriko/press.py`.
 - **Grand index (environ 100 000 pages)** : `essai-100k.bat` / `essai --grand-index` avec `essai/sites-etendu.txt`
-  (137 grands sites français, disponibilité dans Common Crawl vérifiée ; médias exclus en attendant l'avis sur le
+  (137 grands sites français, disponibilité dans Common Crawl vérifiée ; presse ajoutée ensuite avec extraits très courts ; avis sur le
   droit voisin) + 60 000 pages FineWeb-2. Imports en arrière-plan : le moteur est utilisable tout de suite ;
   trois sites importés à la fois ; FineWeb-2 par lots de 2 000 et paquets demandés en parallèle ; réglages propres
   à chaque import (le filtre de sites et le plafond du robot du serveur ne sont plus modifiés).

@@ -20,6 +20,7 @@ import math
 import re
 import urllib.request
 
+from ..press import is_press
 from ..search import SearchService
 from ..text import normalize_term, split_sentences, strip_reference_marks, words
 
@@ -80,6 +81,8 @@ class Assistant:
         contents = self.search._contents(ids)
         sources = []
         for r in res.results:
+            if is_press(r["domain"]):
+                continue  # textes de presse non repris dans les réponses (droit voisin, voir press.py)
             passages = self._passages(contents.get(r["id"], ""), qterms)
             if passages:
                 sources.append({"n": len(sources) + 1, "url": r["url"], "title": r["title"], "domain": r["domain"],
