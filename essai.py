@@ -5,7 +5,8 @@
     python essai.py --pages-par-site 100 (exploration plus courte)
     python essai.py --sans-exploration   (relancer sans explorer, avec l'index déjà constitué)
 
-Prérequis gratuits : Python 3.11 ou plus récent (python.org) et Node.js 20 ou plus récent (nodejs.org).
+Prérequis gratuit : Python 3.11 ou plus récent (python.org) — sous Windows, essai.bat l'installe tout seul.
+Node.js (nodejs.org) n'est nécessaire que si l'interface n'est pas déjà construite (frontend/dist).
 Ce script installe le reste dans le dossier du projet (sous-dossier .venv) : rien n'est installé ailleurs.
 Les sites explorés se choisissent dans essai/sites.txt ; les données sont rangées dans data/essai.
 """
@@ -48,11 +49,11 @@ def install_backend() -> None:
         say("Création de l'environnement Python (.venv)…")
         run([sys.executable, "-m", "venv", str(VENV)])
     fingerprint = hashlib.sha256((ROOT / "backend" / "pyproject.toml").read_bytes()).hexdigest()
-    if not STAMP.exists() or STAMP.read_text() != fingerprint:
+    if not STAMP.exists() or STAMP.read_text(encoding="utf-8") != fingerprint:
         say("Installation des composants Python (une seule fois, quelques minutes)…")
         run([str(PY), "-m", "pip", "install", "--quiet", "--upgrade", "pip"])
         run([str(PY), "-m", "pip", "install", "--quiet", "-e", str(ROOT / "backend")])
-        STAMP.write_text(fingerprint)
+        STAMP.write_text(fingerprint, encoding="utf-8")
 
 
 def build_frontend() -> None:
@@ -61,6 +62,8 @@ def build_frontend() -> None:
     if DIST.exists() and DIST.stat().st_mtime >= newest_src:
         return
     npm = shutil.which("npm")
+    if not npm and DIST.exists():
+        return  # interface déjà construite (fournie dans le zip) : Node.js n'est pas nécessaire
     if not npm:
         stop("Node.js est requis pour construire l'interface (une seule fois). "
              "Téléchargement gratuit, version LTS : https://nodejs.org/")

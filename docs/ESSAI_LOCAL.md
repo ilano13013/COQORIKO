@@ -7,22 +7,24 @@ domaine et sans abonnement, puis de noter les résultats pour signaler ce qui ne
 > Le robot explore les sites que vous choisissez, en respectant leurs règles (robots.txt) et en
 > attendant au moins une seconde entre deux pages d'un même site.
 
-## 1. Prérequis (gratuits, à installer une seule fois)
+## 1. Prérequis
 
-| Logiciel | Version | Où le trouver |
-|---|---|---|
-| Python | 3.11 ou plus récent | <https://www.python.org/downloads/> — sous Windows, cochez « Add python.exe to PATH » |
-| Node.js | 20 ou plus récent (version « LTS ») | <https://nodejs.org/> |
-| Le code de COQORIKO | — | bouton « Code » → « Download ZIP » sur GitHub, puis décompresser |
+**Windows** : rien à installer à l'avance. `essai.bat` télécharge et installe Python depuis python.org
+s'il manque (gratuit, pour votre compte seulement, sans droits administrateur, signature du fichier
+vérifiée). Le zip fourni contient l'interface déjà construite : Node.js n'est pas nécessaire.
+
+**macOS, Linux** : Python 3.11 ou plus récent (<https://www.python.org/downloads/>). Node.js
+(<https://nodejs.org/>, version LTS) seulement si le dossier `frontend/dist` est absent, par exemple
+avec le zip « Download ZIP » de GitHub.
 
 Place nécessaire : environ 1 Go pour les logiciels, et environ 130 Ko par page explorée
 (3 600 pages, réglage par défaut : environ 500 Mo).
 
 ## 2. Lancer l'essai
 
-**Windows** : double-cliquez sur `essai.bat`. S'il indique que Python n'est pas installé, suivez
-ses consignes (python.org, case « Add python.exe to PATH » cochée), puis relancez-le. Le message
-« Python est introuvable… Microsoft Store » signifie la même chose : Python n'est pas encore installé.
+**Windows** : double-cliquez sur `essai.bat`. Si Python manque, il propose de l'installer : appuyez
+sur une touche et patientez. (Le message « Python est introuvable… Microsoft Store » obtenu en tapant
+`python` dans PowerShell signifie seulement que Python n'est pas encore installé.)
 
 **macOS, Linux** (ou Windows en ligne de commande) : Ouvrez un terminal **dans le dossier de COQORIKO** (Windows : clic droit dans le dossier →
 « Ouvrir dans le terminal » ; macOS : Terminal, puis `cd` suivi du dossier glissé dans la fenêtre).
