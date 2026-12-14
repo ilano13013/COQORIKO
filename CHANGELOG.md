@@ -4,6 +4,10 @@ Format inspiré de *Keep a Changelog* ; versionnage sémantique.
 
 ## [Non publié]
 
+### Corrigé
+- Essai : relancer `essai-100k.bat` reprend les imports au lieu de tirer à nouveau 60 000 pages FineWeb-2
+  (environ 1,2 Go de plus à chaque lancement) ; les sites Common Crawl déjà importés sont sautés.
+
 ### Ajouté
 - **Moteur pour votre site** : espaces clients (migration 0005). La recherche est limitée aux domaines du client,
   filtrés avant la limite par terme pour qu'un petit site ne soit pas évincé par le reste de l'index.

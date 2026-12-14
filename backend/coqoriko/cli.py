@@ -100,23 +100,46 @@ def read_sites(path: str) -> list[str]:
     return out
 
 
-def _import_cc(core, sites: list[str], pages: int, crawl: str | None, lang: str | None, subdomains: bool) -> None:
+CC_DONE_KEY = "essai.cc_termines"
+FW_SOURCE = "fineweb-2"
+
+
+def _import_cc(core, sites: list[str], pages: int, crawl: str | None, lang: str | None, subdomains: bool,
+               reprise: bool = False) -> None:
+    """``reprise`` (essai) : les sites déjà importés lors d'un lancement précédent sont sautés."""
     from urllib.parse import urlsplit
 
     from .rank.authority import compute_authority
     from .sources.cc_import import import_site
 
+    from .settings_store import get_setting, set_setting
+
     hosts = list(dict.fromkeys((urlsplit(u if "://" in u else "https://" + u).hostname or "").lower() for u in sites))
+    done_map: dict = get_setting(core.db, CC_DONE_KEY, {}) if reprise else {}
+    if reprise:
+        skipped = [h for h in hosts if done_map.get(h, 0) >= pages]
+        hosts = [h for h in hosts if done_map.get(h, 0) < pages]
+        if skipped:
+            print(f"Common Crawl : {len(skipped)} site(s) déjà importés lors d'un lancement précédent, "
+                  f"{len(hosts)} restant(s).", flush=True)
+        if not hosts:
+            return
     print(f"Import depuis Common Crawl (archive publique du web) : {len(hosts)} site(s), jusqu'à {pages} pages chacun.")
+    lock = __import__("threading").Lock()
     async def all_sites() -> int:
         sem = asyncio.Semaphore(3)  # trois sites à la fois (chaque site reste traité poliment)
 
         async def one(h: str) -> int:
             async with sem:
                 try:
-                    return (await import_site(core, h, pages, crawl, lang, subdomains,
-                                              say=lambda m: print(m, flush=True)))["indexees"]
-                except Exception as e:  # un site en échec n'arrête pas les autres
+                    n = (await import_site(core, h, pages, crawl, lang, subdomains,
+                                           say=lambda m: print(m, flush=True)))["indexees"]
+                    if reprise:  # site terminé : il ne sera pas repris au prochain lancement
+                        with lock:
+                            done_map[h] = pages
+                            set_setting(core.db, CC_DONE_KEY, done_map)
+                    return n
+                except Exception as e:  # un site en échec n'arrête pas les autres (il sera repris)
                     print(f"{h} : import impossible ({e}).", flush=True)
                     return 0
         return sum(await asyncio.gather(*(one(h) for h in hosts if h)))
@@ -142,6 +165,22 @@ def _import_fineweb(core, pages: int, since: int) -> None:
         print("Calcul de l'autorité :", compute_authority(core.db))
         core.lang.refresh(force=True)
     print(f"Import terminé : {n} pages ajoutées à l'index.")
+
+
+def _essai_imports(core, sites: list[str], import_cc: int, import_fw: int) -> None:
+    """Imports de l'essai, avec reprise : fermer la fenêtre puis relancer complète l'import là où il s'était
+    arrêté (sites Common Crawl déjà faits sautés ; FineWeb-2 : objectif total, pas un nouvel ajout)."""
+    if sites and import_cc:
+        _import_cc(core, sites, import_cc, None, "fra", False, reprise=True)
+    if import_fw:
+        deja = int(core.db.scalar("SELECT COUNT(*) AS n FROM frontier WHERE source = ? AND status = 'done'",
+                                  (FW_SOURCE,), default=0))
+        reste = max(0, import_fw - deja)
+        if deja:
+            print(f"FineWeb-2 : {deja} pages déjà importées lors d'un lancement précédent, {reste} restante(s).",
+                  flush=True)
+        if reste:
+            _import_fineweb(core, reste, 2022)
 
 
 def cmd_importer(a):
@@ -183,10 +222,7 @@ def cmd_essai(a):
     importing = bool((sites and import_cc) or import_fw)
     if importing:
         def run_imports():
-            if sites and import_cc:
-                _import_cc(core, sites, import_cc, None, "fra", False)
-            if import_fw:
-                _import_fineweb(core, import_fw, 2022)
+            _essai_imports(core, sites, import_cc, import_fw)
             print(f"\n[COQORIKO] Imports terminés : {core.db.scalar('SELECT COUNT(*) AS n FROM documents', default=0)} "
                   "pages dans l'index.\n", flush=True)
         # le moteur s'ouvre tout de suite ; les pages importées apparaissent au fil de l'eau

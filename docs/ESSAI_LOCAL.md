@@ -111,6 +111,15 @@ Conseils pour des avis utiles :
 - privilégiez les requêtes que vous feriez vraiment, avec vos mots ;
 - une requête sans bonne réponse : indiquez la page attendue si vous la connaissez.
 
+## Fermer et relancer
+
+Fermer la fenêtre arrête tout (moteur, robot, imports). Rien n'est perdu : les pages déjà indexées restent
+dans `data\essai`. Au lancement suivant :
+- le robot reprend sa file d'attente là où il s'était arrêté ;
+- les sites Common Crawl déjà importés sont sautés ; un site interrompu est repris (ses pages déjà
+  indexées ne sont pas retéléchargées) ;
+- FineWeb-2 complète jusqu'à l'objectif (60 000 pages avec `essai-100k.bat`) au lieu d'en ajouter autant.
+
 ## 4 bis. Essayer le « moteur pour votre site »
 
 Pendant que `essai.bat` tourne (laissez sa fenêtre ouverte), double-cliquez sur **`essai-site.bat`**.
