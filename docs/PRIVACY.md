@@ -16,6 +16,11 @@ juriste avant mise en production (RGPD, loi Informatique et Libertés).
 | Traceurs tiers | **Aucun** | CSP `default-src 'self'` ; vérifié par le test de bout en bout. |
 | Clics sur les résultats | **Non suivis** | Liens directs vers les sites, `rel="noopener noreferrer"`, `Referrer-Policy: no-referrer`. |
 
+## Recherche intégrée aux sites clients (« moteur pour votre site »)
+Mêmes règles que la recherche publique : ni requête, ni IP, ni cookie conservés. Le widget ne dépose
+aucun cookie, n'utilise pas le stockage local et envoie ses requêtes sans référent. Seul le **nombre**
+de recherches par mois et par espace client est enregistré (facturation, quota).
+
 ## Formulaires (données fournies volontairement)
 - **Signalement d'un résultat** : URL, motif, commentaire facultatif. Pas d'identité.
 - **Demande de déréférencement** : URL, base juridique, détails, e-mail de contact **facultatif**

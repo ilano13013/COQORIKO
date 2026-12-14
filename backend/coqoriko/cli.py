@@ -316,6 +316,74 @@ def cmd_remove(a):
     print("supprimé" if ok else "absent de l'index")
 
 
+def _espace_code(core, esp) -> str:
+    base = core.settings.public_base_url.rstrip("/")
+    return (f"  Widget à coller dans une page du site :\n"
+            f"    <div id=\"coqoriko\"></div>\n"
+            f"    <script src=\"{base}/widget.js\" data-cle=\"{esp.cle}\" defer></script>\n"
+            f"  Page de résultats hébergée : {base}/site/{esp.cle}?q=...")
+
+
+def _espace_print(core, esp, code: bool = False) -> None:
+    sv = core.espaces
+    print(f"#{esp.id} {esp.nom} {'(actif)' if esp.actif else '(DÉSACTIVÉ)'}")
+    print(f"  clé       : {esp.cle}")
+    print(f"  domaines  : {', '.join(esp.domaines)} (sous-domaines compris)")
+    print(f"  origines  : {', '.join(esp.origines) or '—'}")
+    print(f"  couleur   : {esp.couleur}")
+    quota = f" / {esp.quota_mensuel}" if esp.quota_mensuel else " (sans quota)"
+    print(f"  pages indexées : {sv.documents(esp)} · recherches ce mois : {sv.used(esp)}{quota}")
+    if code:
+        print(_espace_code(core, esp))
+
+
+def cmd_espace(a):
+    from .espaces import EspaceInvalide, seed_urls
+
+    core = _core()
+    sv = core.espaces
+    try:
+        if a.action == "creer":
+            if not a.nom or not a.domaine:
+                sys.exit("Indiquez --nom et au moins un --domaine.")
+            esp = sv.create(a.nom, a.domaine, a.origine or None, a.couleur or "#002395", a.quota)
+            print("Espace créé.")
+            _espace_print(core, esp, code=True)
+            print("Ensuite : coqoriko espace explorer", esp.id, "--import-cc 1000   (remplir l'index avec ses pages)")
+            return
+        if a.action == "liste":
+            items = sv.list()
+            if not items:
+                print("Aucun espace. Créez-en un : coqoriko espace creer --nom \"Mairie de …\" --domaine mairie.fr")
+            for esp in items:
+                _espace_print(core, esp)
+            return
+        esp = sv.get(a.espace)
+        if not esp:
+            sys.exit(f"Espace introuvable : {a.espace}")
+        if a.action == "voir":
+            _espace_print(core, esp, code=True)
+            for u in sv.usage(esp, 12):
+                print(f"  {u['mois']} : {u['recherches']} recherches")
+        elif a.action == "modifier":
+            esp = sv.update(esp.id, nom=a.nom, domaines=a.domaine, origines=a.origine, couleur=a.couleur,
+                            quota_mensuel=a.quota, actif=(False if a.desactiver else True if a.activer else None),
+                            nouvelle_cle=a.nouvelle_cle)
+            print("Espace modifié.")
+            _espace_print(core, esp, code=a.nouvelle_cle)
+        elif a.action == "supprimer":
+            sv.delete(esp.id)
+            print(f"Espace #{esp.id} supprimé (les pages indexées restent dans l'index général).")
+        elif a.action == "explorer":
+            n = core.make_crawler().add_seeds(seed_urls(esp), 1.0)
+            print(f"{n} page(s) d'accueil mises en tête de la file du robot (exploration continue par coqoriko crawl).")
+            if a.import_cc:
+                _import_cc(core, list(esp.domaines), a.import_cc, None, None if a.langue == "toutes" else a.langue, True)
+            print(f"Pages indexées pour cet espace : {sv.documents(esp)}")
+    except EspaceInvalide as e:
+        sys.exit(f"Erreur : {e}")
+
+
 def cmd_backup(a):
     from datetime import datetime, timezone
 
@@ -402,6 +470,22 @@ def main(argv=None):
     sp.add_argument("url")
     sp.add_argument("--block", action="store_true", help="empêcher sa réindexation")
     sp.set_defaults(f=cmd_remove)
+    sp = sub.add_parser("espace", help="moteur pour votre site : espaces clients (recherche limitée à leurs domaines)")
+    sp.add_argument("action", choices=["creer", "liste", "voir", "modifier", "supprimer", "explorer"])
+    sp.add_argument("espace", nargs="?", help="numéro ou clé de l'espace (sauf creer et liste)")
+    sp.add_argument("--nom")
+    sp.add_argument("--domaine", action="append", help="domaine du client (répétable), ex. mairie-exemple.fr")
+    sp.add_argument("--origine", action="append",
+                    help="site autorisé à afficher le widget (répétable) ; défaut : https://domaine et https://www.domaine")
+    sp.add_argument("--couleur", help="couleur principale #RRVVBB")
+    sp.add_argument("--quota", type=int, help="recherches par mois (0 = sans quota)")
+    sp.add_argument("--activer", action="store_true")
+    sp.add_argument("--desactiver", action="store_true")
+    sp.add_argument("--nouvelle-cle", action="store_true", help="remplacer la clé (l'ancienne cesse de fonctionner)")
+    sp.add_argument("--import-cc", type=int, default=0, metavar="N",
+                    help="explorer : importer aussi jusqu'à N pages par domaine depuis Common Crawl")
+    sp.add_argument("--langue", default="toutes", help="explorer --import-cc : fra ou toutes (défaut)")
+    sp.set_defaults(f=cmd_espace)
     sp = sub.add_parser("backup", help="sauvegarde de la base (SQLite)")
     sp.add_argument("--dest")
     sp.set_defaults(f=cmd_backup)

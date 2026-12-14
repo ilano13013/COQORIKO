@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from ..bot.crawler import set_crawler_state
 from ..bot.urls import domain_of, normalize_url
 from ..core import Core
+from ..espaces import EspaceInvalide, month, seed_urls
 from ..metrics import system_metrics
 from ..rank.authority import compute_authority
 from ..rank.ranker import DEFAULT_WEIGHTS, WEIGHT_DOC, merge_weights
@@ -63,6 +64,16 @@ class UserIn(BaseModel):
     username: str = Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
     password: str = Field(min_length=12, max_length=256)
     role: str = Field(default="operator", pattern="^(admin|operator|viewer)$")
+
+
+class EspaceIn(BaseModel):
+    nom: str | None = Field(default=None, max_length=120)
+    domaines: list[str] | None = Field(default=None, max_length=50)
+    origines: list[str] | None = Field(default=None, max_length=50)
+    couleur: str | None = Field(default=None, max_length=7)
+    quota_mensuel: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    actif: bool | None = None
+    nouvelle_cle: bool = False
 
 
 class EvalIn(BaseModel):
@@ -369,6 +380,65 @@ def router(core: Core, assistant) -> APIRouter:
         return {"ok": True}
 
     # ------------------------------------------------------------- utilisateurs & sauvegardes
+    # ------------------------------------------------ moteur pour votre site
+    esp_svc = core.espaces
+
+    def _esp_out(e) -> dict:
+        return {**e.to_dict(), "documents": esp_svc.documents(e), "recherches_mois": esp_svc.used(e), "mois": month()}
+
+    def _esp_or_404(eid: int):
+        e = esp_svc.get(eid)
+        if not e:
+            raise HTTPException(404, "Espace introuvable.")
+        return e
+
+    @r.get("/espaces")
+    def espaces(sess: dict = Depends(viewer)):
+        esp_svc.flush()
+        return {"espaces": [_esp_out(e) for e in esp_svc.list()]}
+
+    @r.post("/espaces", status_code=201)
+    def espace_create(body: EspaceIn, sess: dict = Depends(operator)):
+        if not body.nom or not body.domaines:
+            raise HTTPException(422, "Nom et au moins un domaine sont requis.")
+        try:
+            e = esp_svc.create(body.nom, body.domaines, body.origines, body.couleur or "#002395", body.quota_mensuel)
+        except EspaceInvalide as ex:
+            raise HTTPException(422, str(ex)) from ex
+        audit(db, sess["username"], "espace-creation", {"id": e.id, "nom": e.nom, "domaines": list(e.domaines)})
+        return _esp_out(e)
+
+    @r.put("/espaces/{eid}")
+    def espace_update(eid: int, body: EspaceIn, sess: dict = Depends(operator)):
+        _esp_or_404(eid)
+        try:
+            e = esp_svc.update(eid, **body.model_dump())
+        except EspaceInvalide as ex:
+            raise HTTPException(422, str(ex)) from ex
+        audit(db, sess["username"], "espace-maj", {"id": eid, **body.model_dump(exclude_none=True)})
+        return _esp_out(e)
+
+    @r.delete("/espaces/{eid}")
+    def espace_delete(eid: int, sess: dict = Depends(admin)):
+        e = _esp_or_404(eid)
+        esp_svc.delete(eid)
+        audit(db, sess["username"], "espace-suppression", {"id": eid, "nom": e.nom})
+        return {"ok": True}
+
+    @r.get("/espaces/{eid}/usage")
+    def espace_usage(eid: int, sess: dict = Depends(viewer)):
+        e = _esp_or_404(eid)
+        return {"usage": esp_svc.usage(e, 24)}
+
+    @r.post("/espaces/{eid}/explorer")
+    def espace_explore(eid: int, sess: dict = Depends(operator)):
+        """Met les pages d'accueil des domaines du client en tête de la file du robot."""
+        e = _esp_or_404(eid)
+        urls = [u for u in (normalize_url(x) for x in seed_urls(e)) if u]
+        n = core.make_crawler().add_seeds(urls, 1.0)
+        audit(db, sess["username"], "espace-exploration", {"id": eid, "urls": urls})
+        return {"recues": len(urls), "nouvelles": n}
+
     @r.get("/users")
     def users(sess: dict = Depends(admin)):
         return {"utilisateurs": db.query("SELECT id, username, role, created_at, last_login_at, "

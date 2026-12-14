@@ -84,7 +84,8 @@ class IndexEngine(ABC):
     def delete(self, doc_id: int) -> None: ...
 
     @abstractmethod
-    def candidates(self, terms: list[str], per_term_limit: int = 5000, raw_query: str = "") -> dict[int, Candidate]: ...
+    def candidates(self, terms: list[str], per_term_limit: int = 5000, raw_query: str = "",
+                   domains: tuple[str, ...] | None = None) -> dict[int, Candidate]: ...
 
     @abstractmethod
     def doc_freqs(self, terms: list[str]) -> dict[str, int]: ...
@@ -135,14 +136,28 @@ class NativeEngine(IndexEngine):
                 self.db.executemany("UPDATE terms SET df = df - 1 WHERE term = ?", [(t,) for t in old_terms])
         self._stats = None
 
-    def candidates(self, terms: list[str], per_term_limit: int = 5000, raw_query: str = "") -> dict[int, Candidate]:
+    def candidates(self, terms: list[str], per_term_limit: int = 5000, raw_query: str = "",
+                   domains: tuple[str, ...] | None = None) -> dict[int, Candidate]:
+        """``domains`` : recherche limitée à ces sites (espaces clients). Le filtre est appliqué
+        avant la limite par terme, sinon les pages d'un petit site seraient évincées par le reste du web."""
         out: dict[int, Candidate] = {}
+        if domains:
+            from ..espaces import domain_sql
+
+            cond, dparams = domain_sql(domains, "d.domain")
         for t in dict.fromkeys(terms):
-            rows = self.db.query(
-                "SELECT doc_id, tf_title, tf_desc, tf_body, tf_url, tf_anchor, first_pos FROM postings "
-                "WHERE term = ? ORDER BY impact DESC LIMIT ?",
-                (t, per_term_limit),
-            )
+            if domains:
+                rows = self.db.query(
+                    "SELECT p.doc_id, p.tf_title, p.tf_desc, p.tf_body, p.tf_url, p.tf_anchor, p.first_pos FROM postings p "
+                    f"JOIN documents d ON d.id = p.doc_id WHERE p.term = ? AND {cond} ORDER BY p.impact DESC LIMIT ?",
+                    (t, *dparams, per_term_limit),
+                )
+            else:
+                rows = self.db.query(
+                    "SELECT doc_id, tf_title, tf_desc, tf_body, tf_url, tf_anchor, first_pos FROM postings "
+                    "WHERE term = ? ORDER BY impact DESC LIMIT ?",
+                    (t, per_term_limit),
+                )
             for r in rows:
                 c = out.get(r["doc_id"])
                 if c is None:

@@ -15,6 +15,7 @@ const router = createRouter({
     { path: '/recherche', component: () => import('./views/SearchView.vue') },
     { path: '/ai', component: () => import('./views/AiView.vue') },
     { path: '/console', component: () => import('./views/ConsoleView.vue') },
+    { path: '/site/:cle', component: () => import('./views/SiteView.vue'), props: true },
     ...INFO.map((slug) => ({ path: `/${slug}`, component: () => import('./views/InfoView.vue'), props: { slug } })),
     ...FORMS.map((slug) => ({ path: `/${slug}`, component: () => import('./views/FormsView.vue'), props: { slug } })),
     { path: '/:p(.*)*', component: () => import('./views/InfoView.vue'), props: { slug: '404' } },

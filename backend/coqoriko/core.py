@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from .config import Settings, get_settings
 from .db import Database
+from .espaces import Espaces
 from .index.engine import IndexEngine, make_engine
 from .index.service import Indexer
 from .metrics import SearchMetrics
@@ -21,6 +22,11 @@ class Core:
     lang: LanguageResources
     metrics: SearchMetrics
     search: SearchService
+    espaces: Espaces | None = None
+
+    def __post_init__(self):
+        if self.espaces is None:
+            self.espaces = Espaces(self.db)
 
     @classmethod
     def build(cls, settings: Settings | None = None, db: Database | None = None) -> "Core":

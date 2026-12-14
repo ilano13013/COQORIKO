@@ -13,6 +13,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from .espaces import domain_sql, host_matches
 from .press import PRESS_SNIPPET_CHARS, is_press
 from .db import Database
 from .index.engine import IndexEngine
@@ -269,11 +270,13 @@ class SearchService:
 
     def search(self, q: str, page: int = 1, per_page: int = 10, lang: str | None = None, time_range: str | None = None,
                vertical: str = "web", explain: bool = False, weights: dict | None = None, record: bool = True,
-               sort: str = "relevance") -> SearchResponse:
+               sort: str = "relevance", restrict: tuple[str, ...] | None = None) -> SearchResponse:
+        """``restrict`` : hôtes autorisés (moteur pour votre site) ; sous-domaines compris."""
+        restrict = tuple(restrict) if restrict else None
         if explain or weights or not self.cache_ttl:
-            return self._search(q, page, per_page, lang, time_range, vertical, explain, weights, record, sort)
+            return self._search(q, page, per_page, lang, time_range, vertical, explain, weights, record, sort, restrict)
         t0 = time.perf_counter()
-        key = (q.strip(), page, per_page, lang, time_range, vertical, sort, self.engine.stats().n_docs)
+        key = (q.strip(), page, per_page, lang, time_range, vertical, sort, restrict, self.engine.stats().n_docs)
         now = time.monotonic()
         with self._cache_lock:
             hit = self._cache.get(key)
@@ -283,7 +286,7 @@ class SearchService:
                 if record and self.metrics:
                     self.metrics.record(resp.took_ms, resp.total == 0)
                 return resp
-        resp = self._search(q, page, per_page, lang, time_range, vertical, explain, weights, record, sort)
+        resp = self._search(q, page, per_page, lang, time_range, vertical, explain, weights, record, sort, restrict)
         with self._cache_lock:
             self._cache[key] = (now, resp)
             while len(self._cache) > self.cache_size:
@@ -295,7 +298,8 @@ class SearchService:
             self._cache.clear()
 
     def _search(self, q: str, page: int, per_page: int, lang: str | None, time_range: str | None,
-                vertical: str, explain: bool, weights: dict | None, record: bool, sort: str) -> SearchResponse:
+                vertical: str, explain: bool, weights: dict | None, record: bool, sort: str,
+                restrict: tuple[str, ...] | None = None) -> SearchResponse:
         t0 = time.perf_counter()
         page = max(1, min(int(page or 1), 50))
         per_page = max(1, min(int(per_page or 10), 50))
@@ -310,7 +314,7 @@ class SearchService:
         if intent.navigational_target:
             resp.intent["site"] = intent.navigational_target
 
-        scored, total = self._rank(plan, w, intent, lang, time_range, vertical, explain, sort)
+        scored, total = self._rank(plan, w, intent, lang, time_range, vertical, explain, sort, restrict)
         # Correction orthographique
         corrected, cterms = self.lang.correct_query(plan.surface)
         if corrected:
@@ -318,7 +322,7 @@ class SearchService:
                 self.lang.spell.known(s) for s in self.lang.synonyms.get(t, []))) for t in plan.terms)
             if total == 0:
                 plan2 = parse_query(q.replace(plan.text, corrected) if plan.text else corrected)
-                s2, t2 = self._rank(plan2, w, intent, lang, time_range, vertical, explain, sort)
+                s2, t2 = self._rank(plan2, w, intent, lang, time_range, vertical, explain, sort, restrict)
                 if t2 > 0:
                     scored, total, plan = s2, t2, plan2
                     resp.corrected_query = plan2.raw
@@ -373,7 +377,8 @@ class SearchService:
         return resp
 
     # ------------------------------------------------------------------
-    def _rank(self, plan: QueryPlan, w: dict, intent, lang, time_range, vertical, explain, sort) -> tuple[list[Scored], int]:
+    def _rank(self, plan: QueryPlan, w: dict, intent, lang, time_range, vertical, explain, sort,
+              restrict: tuple[str, ...] | None = None) -> tuple[list[Scored], int]:
         st = self.engine.stats()
         if st.n_docs == 0:
             return [], 0
@@ -391,12 +396,15 @@ class SearchService:
         match_terms = (required, syn)
         if not lookup and plan.site:
             # requête « site:exemple.fr » seule : on liste les documents du site par autorité
-            rows = self.db.query("SELECT id FROM documents WHERE domain = ? OR domain LIKE ? ORDER BY authority DESC LIMIT 1000",
-                                 (plan.site[0], "%." + plan.site[0]))
+            cond, params = domain_sql((plan.site[0].partition("/")[0],))
+            if restrict:
+                rcond, rparams = domain_sql(restrict)
+                cond, params = f"{cond} AND {rcond}", params + rparams
+            rows = self.db.query(f"SELECT id FROM documents WHERE {cond} ORDER BY authority DESC LIMIT 1000", params)
             from .index.engine import Candidate
             cands = {r["id"]: Candidate(r["id"]) for r in rows}
         else:
-            cands = self.engine.candidates(lookup, raw_query=plan.text)
+            cands = self.engine.candidates(lookup, raw_query=plan.text, **({"domains": restrict} if restrict else {}))
         if not cands:
             return [], 0
         # Exclusions
@@ -444,6 +452,8 @@ class SearchService:
         for i in ids:
             d = meta.get(i)
             if not d or not self._passes_filters(d, plan, lang, since):
+                continue
+            if restrict and not host_matches(d["domain"], restrict):
                 continue
             if vertical == "news" and d.get("category") not in ("news", "article"):
                 continue

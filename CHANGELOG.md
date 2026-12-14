@@ -2,6 +2,16 @@
 
 Format inspiré de *Keep a Changelog* ; versionnage sémantique.
 
+## [Non publié]
+
+### Ajouté
+- **Moteur pour votre site** : espaces clients (migration 0005). La recherche est limitée aux domaines du client,
+  filtrés avant la limite par terme pour qu'un petit site ne soit pas évincé par le reste de l'index.
+  Widget `widget.js` (Shadow DOM, sans cookie ni stockage local), page hébergée `/site/{clé}`,
+  API `/api/site/{clé}/search`, origines autorisées (CORS), quota et compteur mensuel des recherches.
+  Onglet « Espaces clients » dans la Console et commande `coqoriko espace`.
+  Documentation : `docs/MOTEUR_POUR_VOTRE_SITE.md`.
+
 ## [1.1.0] — 2026-12-09 — Premier index réel
 
 Premier contact avec le web réel : 1 088 pages (fr.wikipedia.org, insee.fr, culture.gouv.fr).

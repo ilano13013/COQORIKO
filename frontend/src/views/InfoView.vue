@@ -98,6 +98,11 @@ const ua = `Mozilla/5.0 (compatible; ${brand.botName}/${brand.botVersion}; +http
             ni votre adresse IP ni vos cookies. Les vignettes sont relayées par le serveur pour la même raison. Rien n'est
             conservé au-delà de quelques minutes en mémoire. L'administrateur de l'instance peut désactiver cette source
             (<code>COQORIKO_WIKIPEDIA=0</code>).</p>
+          <h2>Recherche intégrée à d'autres sites</h2>
+          <p>Certains sites (mairies, entreprises, associations) proposent une recherche fournie par COQORIKO, sous la
+            forme d'un module intégré à leurs pages ou d'une page de résultats hébergée. Les mêmes règles s'appliquent :
+            aucun cookie, aucun stockage local, texte des recherches non enregistré. Seul le nombre de recherches du mois
+            est compté pour chaque site client, sans aucune donnée sur les visiteurs.</p>
           <h2>Signalements et demandes</h2>
           <p>Les signalements et demandes de déréférencement contiennent les informations que vous saisissez (URL, motif,
             et éventuellement une adresse électronique pour vous répondre). Elles sont conservées le temps du traitement.</p>

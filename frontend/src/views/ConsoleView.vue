@@ -19,7 +19,7 @@ const err = ref('')
 let timer: number | undefined
 
 const TABS = [['apercu', 'Vue d’ensemble'], ['robot', 'Robot'], ['classement', 'Classement'], ['signalements', 'Signalements'],
-  ['journaux', 'Journaux'], ['admin', 'Administration']]
+  ['espaces', 'Espaces clients'], ['journaux', 'Journaux'], ['admin', 'Administration']]
 
 async function act<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> {
   err.value = ''; flash.value = ''
@@ -72,6 +72,12 @@ const users = ref<Any[]>([])
 const backups = ref<Any[]>([])
 const newUser = ref({ username: '', password: '', role: 'operator' })
 const created = ref<Any | null>(null)
+const espaces = ref<Any[]>([])
+const espCode = ref<Any | null>(null)
+const newEsp = ref({ nom: '', domaines: '', origines: '', couleur: '#002395', quota: 0 })
+const lines = (v: string) => v.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean)
+const origin = window.location.origin
+const widgetCode = (e: Any) => `<div id="coqoriko"></div>\n<script src="${origin}/widget.js" data-cle="${e.cle}" defer><\/script>`
 
 async function loadTab() {
   if (!me.value) return
@@ -85,6 +91,8 @@ async function loadTab() {
   } else if (t === 'signalements') {
     reports.value = (await act(() => api<Any>('/api/admin/reports')))?.signalements || []
     if (me.value.role !== 'viewer') removals.value = (await act(() => api<Any>('/api/admin/removals')))?.demandes || []
+  } else if (t === 'espaces') {
+    espaces.value = (await act(() => api<Any>('/api/admin/espaces')))?.espaces || []
   } else if (t === 'journaux') {
     crawlLog.value = (await act(() => api<Any>('/api/admin/logs/crawl', { params: { limit: 200 } })))?.journal || []
     if (me.value.role === 'admin') audit.value = (await act(() => api<Any>('/api/admin/logs/audit')))?.journal || []
@@ -110,6 +118,24 @@ const decide = (id: number, action: string) => act(() => api(`/api/admin/removal
 const backup = () => act(() => api<Any>('/api/admin/backup', { method: 'POST' })).then((r) => { if (r) flash.value = `Sauvegarde ${r.fichier} (${r.taille_mo} Mo).`; loadTab() })
 async function addUser() { created.value = (await act(() => api<Any>('/api/admin/users', { method: 'POST', body: newUser.value }))) || null; loadTab() }
 const delUser = (id: number) => act(() => api(`/api/admin/users/${id}`, { method: 'DELETE' })).then(loadTab)
+async function addEsp() {
+  const e = newEsp.value
+  const r = await act(() => api<Any>('/api/admin/espaces', { method: 'POST', body: {
+    nom: e.nom, domaines: lines(e.domaines), origines: e.origines.trim() ? lines(e.origines) : null,
+    couleur: e.couleur, quota_mensuel: Number(e.quota) || 0 } }), 'Espace créé.')
+  if (r) { espCode.value = r; newEsp.value = { nom: '', domaines: '', origines: '', couleur: '#002395', quota: 0 }; loadTab() }
+}
+const putEsp = (id: number, body: Any, ok: string) => act(() => api<Any>(`/api/admin/espaces/${id}`, { method: 'PUT', body }), ok)
+  .then((r) => { if (r && espCode.value?.id === id) espCode.value = r; loadTab() })
+const exploreEsp = (id: number) => act(() => api<Any>(`/api/admin/espaces/${id}/explorer`, { method: 'POST' }))
+  .then((r) => { if (r) flash.value = `${r.recues} page(s) d'accueil mises en tête de la file du robot.` })
+async function delEsp(e: Any) {
+  if (!window.confirm(`Supprimer l'espace « ${e.nom} » ? Sa clé cessera de fonctionner.`)) return
+  await act(() => api(`/api/admin/espaces/${e.id}`, { method: 'DELETE' }), 'Espace supprimé.')
+  if (espCode.value?.id === e.id) espCode.value = null
+  loadTab()
+}
+const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => { flash.value = 'Copié.' })
 const can = (r: string) => !!me.value && ({ viewer: 0, operator: 1, admin: 2 } as Any)[me.value.role] >= ({ viewer: 0, operator: 1, admin: 2 } as Any)[r]
 </script>
 
@@ -223,6 +249,47 @@ const can = (r: string) => !!me.value && ({ viewer: 0, operator: 1, admin: 2 } a
             <td><button class="btn btn-sm btn-danger" :disabled="!can('admin')" @click="decide(r.id, 'approve')">Déréférencer</button> <button class="btn btn-sm" :disabled="!can('admin')" @click="decide(r.id, 'reject')">Refuser</button></td></tr></tbody></table></div>
       </section>
 
+      <section v-else-if="tab === 'espaces'" class="stack">
+        <div class="card pad"><h2>Moteur pour votre site</h2>
+          <p class="muted small">Chaque espace limite la recherche aux domaines d'un client (sous-domaines compris). Il s'intègre
+            par un widget ou par une page de résultats hébergée. Seul le nombre de recherches par mois est compté.</p>
+          <div class="scroll"><table class="table"><thead><tr><th>Client</th><th>Domaines</th><th>Pages</th><th>Recherches ({{ espaces[0]?.mois || 'mois' }})</th><th>État</th><th></th></tr></thead>
+            <tbody><tr v-for="e in espaces" :key="e.id">
+              <td><b>{{ e.nom }}</b><br><span class="swatch" :style="{ background: e.couleur }" /> <code class="small">{{ e.cle }}</code></td>
+              <td class="brk small">{{ e.domaines.join(', ') }}</td>
+              <td class="num">{{ n(e.documents) }}</td>
+              <td class="num">{{ n(e.recherches_mois) }}<span v-if="e.quota_mensuel" class="muted"> / {{ n(e.quota_mensuel) }}</span></td>
+              <td>{{ e.actif ? 'actif' : 'désactivé' }}</td>
+              <td><div class="acts">
+                <button class="btn btn-sm" @click="espCode = e">Code</button>
+                <template v-if="can('operator')">
+                  <button class="btn btn-sm" @click="exploreEsp(e.id)">Explorer</button>
+                  <button class="btn btn-sm" @click="putEsp(e.id, { actif: !e.actif }, e.actif ? 'Espace désactivé.' : 'Espace activé.')">{{ e.actif ? 'Désactiver' : 'Activer' }}</button>
+                  <button class="btn btn-sm" @click="putEsp(e.id, { nouvelle_cle: true }, 'Nouvelle clé créée : mettez à jour le code du site.')">Nouvelle clé</button>
+                </template>
+                <button v-if="can('admin')" class="btn btn-sm btn-danger" @click="delEsp(e)">Supprimer</button>
+              </div></td></tr>
+              <tr v-if="!espaces.length"><td colspan="6" class="muted">Aucun espace pour l'instant.</td></tr></tbody></table></div>
+        </div>
+        <div v-if="espCode" class="card pad"><h2>Intégration — {{ espCode.nom }}</h2>
+          <p class="small">1. Widget, à coller dans une page du site du client (autorisé depuis : {{ espCode.origines.join(', ') || 'aucune origine' }}) :</p>
+          <pre class="code">{{ widgetCode(espCode) }}</pre>
+          <button class="btn btn-sm" @click="copy(widgetCode(espCode))">Copier le code</button>
+          <p class="small">2. Page de résultats hébergée (lien ou formulaire existant du site, paramètre <code>q</code>) :</p>
+          <pre class="code">{{ origin }}/site/{{ espCode.cle }}?q=</pre>
+          <a class="btn btn-sm" :href="`/site/${espCode.cle}`" target="_blank" rel="noopener">Ouvrir la page</a>
+        </div>
+        <form v-if="can('operator')" class="card pad stack" @submit.prevent="addEsp"><h2>Nouvel espace client</h2>
+          <div class="field"><label for="en">Nom du client</label><input id="en" v-model="newEsp.nom" class="input" maxlength="120" required placeholder="Mairie de …" /></div>
+          <div class="field"><label for="ed">Domaines (un par ligne)</label><textarea id="ed" v-model="newEsp.domaines" class="input" rows="2" required placeholder="mairie-exemple.fr" /></div>
+          <div class="field"><label for="eo">Sites autorisés à afficher le widget (facultatif, un par ligne)</label>
+            <textarea id="eo" v-model="newEsp.origines" class="input" rows="2" placeholder="défaut : https://domaine et https://www.domaine" /></div>
+          <div class="row"><label class="small">Couleur <input v-model="newEsp.couleur" type="color" /></label>
+            <label class="small">Quota mensuel (0 = aucun) <input v-model.number="newEsp.quota" class="input sm" type="number" min="0" /></label>
+            <button class="btn btn-primary">Créer l'espace</button></div>
+        </form>
+      </section>
+
       <section v-else-if="tab === 'journaux'" class="stack">
         <div class="card pad"><h2>Journal du robot (200 dernières opérations)</h2><div class="scroll"><table class="table"><thead><tr><th>Heure</th><th>Issue</th><th>HTTP</th><th>ms</th><th>URL</th><th>Détail</th></tr></thead>
           <tbody><tr v-for="l in crawlLog" :key="l.id"><td class="num">{{ new Date(l.ts * 1000).toLocaleTimeString('fr-FR') }}</td><td>{{ l.outcome }}</td><td>{{ l.status }}</td><td class="num">{{ l.ms }}</td><td class="brk">{{ l.url }}</td><td class="brk small">{{ l.error }}</td></tr></tbody></table></div></div>
@@ -262,6 +329,9 @@ const can = (r: string) => !!me.value && ({ viewer: 0, operator: 1, admin: 2 } a
 .body { padding: 1rem 1.2rem 3rem; max-width: 1280px; margin: 0 auto; }
 .tabs { display: flex; gap: .3rem; overflow-x: auto; margin-bottom: 1rem; }
 .tab { border: 0; background: transparent; padding: .55rem .9rem; border-radius: 10px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; vertical-align: middle; }
+.acts { display: flex; flex-wrap: wrap; gap: .3rem; }
+.code { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: .7rem; overflow-x: auto; font-size: .85rem; white-space: pre; }
 .tab.on { background: var(--accent-soft); color: var(--accent); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
 .kpi { padding: 1rem; display: flex; flex-direction: column; gap: .2rem; }

@@ -26,6 +26,7 @@ page que COQORIKOBot a lui-même explorée, dans le respect de `robots.txt`.
 | **AI** : extraits sourcés avec citations ; génération locale facultative via llama.cpp + modèle Mistral open-weight ; filtrage des injections | ✅ extraits / génératif testé contre un faux serveur |
 | **Console** : métriques réelles, pilotage du robot, domaines, poids de classement, évaluation, signalements, déréférencement, journaux, utilisateurs, sauvegardes | ✅ testé |
 | **Shield** : scrypt, TOTP (MFA), sessions HttpOnly/SameSite, CSRF, rôles, verrouillage, limitation de débit, CSP, audit | ✅ testé |
+| **Moteur pour votre site** : espaces clients limités à leurs domaines, widget intégrable sans cookie, page de résultats hébergée, origines autorisées, quota et compteur mensuel (voir [docs/MOTEUR_POUR_VOTRE_SITE.md](docs/MOTEUR_POUR_VOTRE_SITE.md)) | ✅ testé |
 | Maps, Shopping, Knowledge Graph, recherche sémantique vectorielle | ❌ non construits (annoncés « Bientôt ») |
 
 ## Essai gratuit sur votre ordinateur

@@ -17,6 +17,7 @@ from ..ai.assistant import Assistant
 from ..bot.urls import normalize_url
 from ..config import BRAND
 from ..core import Core
+from ..espaces import Espace
 from ..shield.ratelimit import RateLimiter
 from ..sources.wikipedia import Wikipedia
 from . import admin
@@ -102,6 +103,7 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
             if t:
                 t.cancel()
         core.metrics.flush()
+        core.espaces.flush()
 
     async def _authority_loop(period: float = 300.0):
         """Robot intégré : l'autorité (graphe des liens) est recalculée quand l'index a changé.
@@ -311,6 +313,55 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
             return Response(status_code=404, headers={"Cache-Control": "public, max-age=86400"})
         return Response(bytes(row["favicon"]), media_type=row["favicon_type"] or "image/x-icon",
                         headers={"Cache-Control": "public, max-age=604800", "Content-Security-Policy": "default-src 'none'"})
+
+    # ------------------------------------------------------- moteur pour votre site
+    own_origins = {s.public_base_url.rstrip("/").lower()}
+
+    def _espace(cle: str, request: Request) -> tuple[Espace, dict]:
+        esp = core.espaces.by_key(cle)
+        if not esp or not esp.actif:
+            raise HTTPException(404, "Espace inconnu ou désactivé.")
+        origin = (request.headers.get("origin") or "").rstrip("/")
+        headers: dict = {"Vary": "Origin"}
+        if origin:
+            same = origin.lower() in own_origins or origin.lower().split("://", 1)[-1] == (request.headers.get("host") or "").lower()
+            if not same and origin.lower() not in esp.origines:
+                # l'en-tête CORS permet au widget d'afficher ce message (utile pendant l'installation) ;
+                # il ne donne accès à aucun résultat
+                raise HTTPException(403, f"Ce site ({origin}) n'est pas autorisé à utiliser cet espace de recherche.",
+                                    headers={"Access-Control-Allow-Origin": origin, "Vary": "Origin"})
+            headers["Access-Control-Allow-Origin"] = origin
+        return esp, headers
+
+    @app.options("/api/site/{cle}/{rest:path}", include_in_schema=False)
+    def site_preflight(cle: str, rest: str, request: Request):
+        _, headers = _espace(cle, request)
+        headers.update({"Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400"})
+        return Response(status_code=204, headers=headers)
+
+    @app.get("/api/site/{cle}/config", tags=["moteur pour votre site"])
+    def site_config(cle: str, request: Request):
+        esp, headers = _espace(cle, request)
+        headers["Cache-Control"] = "public, max-age=300"
+        return JSONResponse(esp.public(), headers=headers)
+
+    @app.get("/api/site/{cle}/search", tags=["moteur pour votre site"])
+    def site_search(cle: str, request: Request, q: str = Query(..., min_length=1, max_length=500),
+                    page: int = Query(1, ge=1, le=50), per_page: int = Query(10, ge=1, le=30)):
+        """Recherche limitée aux domaines de l'espace. Aucune donnée sur le visiteur n'est conservée ;
+        seul le nombre de recherches du mois est compté (facturation, quota)."""
+        esp, headers = _espace(cle, request)
+        if core.espaces.over_quota(esp):
+            return JSONResponse({"detail": "Quota mensuel de recherches atteint pour ce site."}, status_code=429,
+                                headers=headers)
+        core.espaces.record(esp)
+        res = core.search.search(q, page=page, per_page=per_page, restrict=esp.domaines)
+        keep = ("url", "domain", "title", "title_segments", "snippet", "snippet_segments", "date")
+        return JSONResponse({
+            "query": res.query, "page": res.page, "per_page": res.per_page, "total": res.total,
+            "took_ms": res.took_ms, "corrected_query": res.corrected_query, "suggested_query": res.suggested_query,
+            "related": res.related, "results": [{k: r.get(k) for k in keep} for r in res.results],
+        }, headers=headers)
 
     app.include_router(admin.router(core, assistant))
 

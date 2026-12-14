@@ -63,7 +63,9 @@ class MeiliEngine(IndexEngine):
         self._ensure()
         self._req("DELETE", f"/indexes/{INDEX_UID}/documents/{doc_id}")
 
-    def candidates(self, terms: list[str], per_term_limit: int = 5000, raw_query: str = "") -> dict[int, Candidate]:
+    def candidates(self, terms: list[str], per_term_limit: int = 5000, raw_query: str = "",
+                   domains: tuple[str, ...] | None = None) -> dict[int, Candidate]:
+        # domains : filtré ensuite par SearchService (_passes_filters)
         self._ensure()
         res = self._req("POST", f"/indexes/{INDEX_UID}/search", {
             "q": raw_query or " ".join(terms), "limit": min(per_term_limit, 1000),
