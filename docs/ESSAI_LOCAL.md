@@ -120,6 +120,14 @@ dans `data\essai`. Au lancement suivant :
   indexées ne sont pas retéléchargées) ;
 - FineWeb-2 complète jusqu'à l'objectif (60 000 pages avec `essai-100k.bat`) au lieu d'en ajouter autant.
 
+### Pourquoi c'est long
+
+- **Common Crawl** limite le débit de tous ses utilisateurs : il répond « ralentissez » (503 SlowDown) à
+  une partie des demandes, et COQORIKO patiente poliment. Comptez de l'ordre de 1 à 4 pages par seconde.
+- **FineWeb-2** est bien plus rapide (les pages arrivent par paquets de 100) ; le temps vient surtout de la
+  vérification du robots.txt de chaque site, dont certains sont lents ou n'existent plus.
+- Les deux tournent en même temps : l'essentiel des 100 000 pages vient de FineWeb-2.
+
 ## 4 bis. Essayer le « moteur pour votre site »
 
 Pendant que `essai.bat` tourne (laissez sa fenêtre ouverte), double-cliquez sur **`essai-site.bat`**.

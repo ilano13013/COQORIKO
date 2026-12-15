@@ -20,6 +20,8 @@ import http.client
 import json
 import logging
 import re
+import ssl
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -70,8 +72,87 @@ class ArchivedPage:
     truncated: bool = False
 
 
+class _KeepAlive:
+    """Connexions HTTPS réutilisées (une par fil d'exécution et par hôte). Sans elles, chaque page de
+    l'archive coûtait une poignée de main TLS complète : c'était l'essentiel du temps d'import."""
+
+    def __init__(self, timeout: float):
+        self.timeout = timeout
+        self.local = threading.local()
+        self.ctx = ssl.create_default_context()
+
+    def _conn(self, host: str) -> http.client.HTTPSConnection:
+        conns = self.local.__dict__.setdefault("conns", {})
+        c = conns.get(host)
+        if c is None:
+            proxy = urllib.request.getproxies().get("https")
+            if proxy and not urllib.request.proxy_bypass(host):
+                p = urlsplit(proxy if "://" in proxy else "http://" + proxy)
+                c = http.client.HTTPSConnection(p.hostname, p.port or 8080, timeout=self.timeout, context=self.ctx)
+                c.set_tunnel(host, 443)
+            else:
+                c = http.client.HTTPSConnection(host, 443, timeout=self.timeout, context=self.ctx)
+            conns[host] = c
+        return c
+
+    def drop(self, host: str) -> None:
+        c = self.local.__dict__.get("conns", {}).pop(host, None)
+        if c is not None:
+            c.close()
+
+    def get(self, url: str, headers: dict) -> tuple[int, bytes, dict]:
+        u = urlsplit(url)
+        path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+        host = u.hostname or ""
+        for attempt in range(2):  # une connexion gardée ouverte a pu être fermée par le serveur entre-temps
+            conn = self._conn(host)
+            try:
+                conn.request("GET", path, headers={**headers, "Connection": "keep-alive"})
+                r = conn.getresponse()
+                body = r.read()
+                if (r.getheader("connection") or "").lower() == "close":
+                    self.drop(host)
+                return r.status, body, dict(r.getheaders())
+            except (http.client.HTTPException, OSError):
+                self.drop(host)
+                if attempt == 1:
+                    raise
+        raise RuntimeError("inaccessible")
+
+
 def _default_range(ua: str, timeout: float) -> RangeFetch:
+    pool = _KeepAlive(timeout)
+
     def fetch(url: str, start: int | None, end: int | None) -> bytes:
+        if url.startswith("https://"):
+            return _fetch_keepalive(url, start, end)
+        return _fetch_urllib(url, start, end)
+
+    def _fetch_keepalive(url: str, start: int | None, end: int | None) -> bytes:
+        headers = {"User-Agent": ua}
+        if start is not None:
+            headers["Range"] = f"bytes={start}-{'' if end is None else end}"
+        delay = 2.0
+        for attempt in range(6):
+            try:
+                status, body, hdrs = pool.get(url, headers)
+            except (http.client.HTTPException, OSError):
+                if attempt == 5:
+                    raise
+            else:
+                if status in (200, 206):
+                    return body
+                if status == 416:
+                    return b""
+                if 300 <= status < 400:
+                    return _fetch_urllib(url, start, end)  # redirection : cas rare, laissé à urllib
+                if status not in (429, 500, 502, 503, 504) or attempt == 5:
+                    raise urllib.error.HTTPError(url, status, f"HTTP {status}", hdrs, None)  # type: ignore[arg-type]
+            time.sleep(delay)  # Common Crawl demande de ralentir (503 « Slow Down ») : on patiente
+            delay = min(delay * 2, 60)
+        raise RuntimeError("inaccessible")
+
+    def _fetch_urllib(url: str, start: int | None, end: int | None) -> bytes:
         headers = {"User-Agent": ua}
         if start is not None:
             headers["Range"] = f"bytes={start}-{'' if end is None else end}"
@@ -88,7 +169,7 @@ def _default_range(ua: str, timeout: float) -> RangeFetch:
             except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError):
                 if attempt == 5:
                     raise
-            time.sleep(delay)  # Common Crawl demande de ralentir (503 « Slow Down ») : on patiente
+            time.sleep(delay)
             delay = min(delay * 2, 60)
         raise RuntimeError("inaccessible")
     return fetch

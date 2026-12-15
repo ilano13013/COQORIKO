@@ -124,10 +124,12 @@ async def import_site(core, host: str, pages: int, crawl: str | None = None, lan
     return await run_import(core, list(archive), provide, host, concurrency=concurrency, only_domains=hosts, say=say)
 
 
-async def import_fineweb(core, pages: int, min_year: int = 2022, seed: int | None = None, concurrency: int = 24,
+async def import_fineweb(core, pages: int, min_year: int = 2022, seed: int | None = None, concurrency: int = 64,
                          batch: int = 2000, say: Callable[[str], None] = print) -> dict:
     """Pages françaises tirées au hasard dans FineWeb-2 (voir sources/fineweb.py), par lots : les premières
-    pages sont consultables pendant que la suite arrive, et la mémoire reste modeste."""
+    pages sont consultables pendant que la suite arrive, et la mémoire reste modeste.
+    ``concurrency`` élevée sans impolitesse : chaque page vient d'un site différent, qui ne reçoit qu'une
+    requête (son robots.txt) ; le délai vient surtout des sites lents ou disparus."""
     from .fineweb import FineWeb, to_html
 
     s = core.settings

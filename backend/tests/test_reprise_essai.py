@@ -38,3 +38,20 @@ def test_relance_reprend_les_imports(core, monkeypatch):
     appels.clear()
     cli._essai_imports(core, sites, 1200, 300)
     assert sorted(appels) == ["a.fr", "b.fr", "panne.fr"] and fineweb == [1000, 700]
+
+
+def test_sites_deja_remplis_reconnus_sans_memoire(core, monkeypatch):
+    appels: list[str] = []
+
+    async def faux_site(core_, host, pages, *a, **k):
+        appels.append(host)
+        return {"indexees": 1}
+
+    monkeypatch.setattr(cc_import, "import_site", faux_site)
+    now = time.time()
+    core.db.executemany(
+        "INSERT INTO frontier(url, domain, status, source, priority, depth, next_fetch_at, discovered_at, kind) "
+        "VALUES (?, 'plein.fr', 'done', 'plein.fr', 0.8, 1, ?, ?, 'page')",
+        [(f"https://plein.fr/{i}", now, now) for i in range(95)])
+    cli._import_cc(core, ["plein.fr", "vide.fr"], 100, None, "fra", False, reprise=True)
+    assert appels == ["vide.fr"]

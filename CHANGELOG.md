@@ -5,6 +5,11 @@ Format inspiré de *Keep a Changelog* ; versionnage sémantique.
 ## [Non publié]
 
 ### Corrigé
+- Essai, vitesse : FineWeb-2 (environ 100 pages/s à la source) tourne en même temps que Common Crawl au lieu
+  d'attendre la fin des 200 sites ; 64 vérifications de robots.txt en parallèle (une seule requête par site).
+  Common Crawl : connexions HTTPS réutilisées. Son débit reste plafonné par Common Crawl lui-même, qui répond
+  « 503 SlowDown » à une part des demandes : COQORIKO patiente au lieu d'insister.
+- Reprise : les sites déjà remplis par une version précédente sont reconnus et sautés.
 - Essai : relancer `essai-100k.bat` reprend les imports au lieu de tirer à nouveau 60 000 pages FineWeb-2
   (environ 1,2 Go de plus à chaque lancement) ; les sites Common Crawl déjà importés sont sautés.
 

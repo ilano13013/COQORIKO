@@ -117,6 +117,12 @@ def _import_cc(core, sites: list[str], pages: int, crawl: str | None, lang: str 
     hosts = list(dict.fromkeys((urlsplit(u if "://" in u else "https://" + u).hostname or "").lower() for u in sites))
     done_map: dict = get_setting(core.db, CC_DONE_KEY, {}) if reprise else {}
     if reprise:
+        # sites importés par une version sans mémoire de reprise : reconnus à leurs pages déjà traitées
+        for h in hosts:
+            if done_map.get(h, 0) < pages:
+                n = core.db.scalar("SELECT COUNT(*) AS n FROM frontier WHERE source = ? AND status = 'done'", (h,), default=0)
+                if n >= 0.9 * pages:
+                    done_map[h] = pages
         skipped = [h for h in hosts if done_map.get(h, 0) >= pages]
         hosts = [h for h in hosts if done_map.get(h, 0) < pages]
         if skipped:
@@ -170,8 +176,21 @@ def _import_fineweb(core, pages: int, since: int) -> None:
 def _essai_imports(core, sites: list[str], import_cc: int, import_fw: int) -> None:
     """Imports de l'essai, avec reprise : fermer la fenêtre puis relancer complète l'import là où il s'était
     arrêté (sites Common Crawl déjà faits sautés ; FineWeb-2 : objectif total, pas un nouvel ajout)."""
+    import threading
+
+    # Common Crawl et FineWeb-2 en parallèle : FineWeb (pages déjà extraites, rapides) n'attend plus la fin
+    # des 200 sites ; les deux partagent la base sans se gêner (l'indexation ne prend que ~20 ms par page).
+    t_cc = None
     if sites and import_cc:
-        _import_cc(core, sites, import_cc, None, "fra", False, reprise=True)
+        t_cc = threading.Thread(target=_import_cc, args=(core, sites, import_cc, None, "fra", False),
+                                kwargs={"reprise": True}, name="import-cc", daemon=True)
+        t_cc.start()
+    _essai_fineweb(core, import_fw)
+    if t_cc:
+        t_cc.join()
+
+
+def _essai_fineweb(core, import_fw: int) -> None:
     if import_fw:
         deja = int(core.db.scalar("SELECT COUNT(*) AS n FROM frontier WHERE source = ? AND status = 'done'",
                                   (FW_SOURCE,), default=0))
