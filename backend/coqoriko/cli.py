@@ -173,7 +173,30 @@ def _import_fineweb(core, pages: int, since: int) -> None:
     print(f"Import terminé : {n} pages ajoutées à l'index.")
 
 
-def _essai_imports(core, sites: list[str], import_cc: int, import_fw: int) -> None:
+def _import_populaires(core, n: int) -> None:
+    """Pages d'accueil des sites les plus cités du web : moitié tous pays, moitié en .fr."""
+    from .rank.authority import compute_authority
+    from .sources.cc_import import import_homepages
+    from .sources.commoncrawl import CommonCrawl
+    from .sources.populaires import top_hosts
+
+    s = core.settings
+    say = lambda m: print(m, flush=True)  # noqa: E731
+    try:
+        cc = CommonCrawl(f"{s.bot_name}/{s.bot_version} (sites populaires ; +{s.bot_info_url or s.public_base_url})")
+        hosts = top_hosts(cc, n // 2, say=say)
+        bases = {h.removeprefix("www.") for h in hosts}
+        hosts += [h for h in top_hosts(cc, n, tld="fr", say=lambda m: None) if h.removeprefix("www.") not in bases][:n - len(hosts)]
+        out = asyncio.run(import_homepages(core, hosts, say=say))
+    except Exception as e:
+        print(f"Sites populaires : import impossible ({e}).", flush=True)
+        return
+    if out["indexees"]:
+        compute_authority(core.db)
+        core.lang.refresh(force=True)
+
+
+def _essai_imports(core, sites: list[str], import_cc: int, import_fw: int, populaires: int = 0) -> None:
     """Imports de l'essai, avec reprise : fermer la fenêtre puis relancer complète l'import là où il s'était
     arrêté (sites Common Crawl déjà faits sautés ; FineWeb-2 : objectif total, pas un nouvel ajout)."""
     import threading
@@ -185,9 +208,14 @@ def _essai_imports(core, sites: list[str], import_cc: int, import_fw: int) -> No
         t_cc = threading.Thread(target=_import_cc, args=(core, sites, import_cc, None, "fra", False),
                                 kwargs={"reprise": True}, name="import-cc", daemon=True)
         t_cc.start()
+    t_pop = None
+    if populaires:  # pages d'accueil : quelques minutes, et les recherches par nom de site fonctionnent
+        t_pop = threading.Thread(target=_import_populaires, args=(core, populaires), name="import-populaires", daemon=True)
+        t_pop.start()
     _essai_fineweb(core, import_fw)
-    if t_cc:
-        t_cc.join()
+    for t in (t_cc, t_pop):
+        if t:
+            t.join()
 
 
 def _essai_fineweb(core, import_fw: int) -> None:
@@ -204,7 +232,7 @@ def _essai_fineweb(core, import_fw: int) -> None:
 
 def cmd_importer(a):
     sites = list(a.site or []) + (read_sites(a.fichier) if a.fichier else [])
-    if not sites and not a.fineweb:
+    if not sites and not a.fineweb and not a.populaires:
         raise SystemExit("Indiquez un site (--site www.exemple.fr), un fichier (--fichier essai/sites.txt) "
                          "ou un nombre de pages FineWeb-2 (--fineweb 5000).")
     core = _core()
@@ -212,6 +240,8 @@ def cmd_importer(a):
         _import_cc(core, sites, a.pages, a.archive, None if a.langue == "toutes" else a.langue, a.sous_domaines)
     if a.fineweb:
         _import_fineweb(core, a.fineweb, a.depuis)
+    if a.populaires:
+        _import_populaires(core, a.populaires)
 
 
 def cmd_essai(a):
@@ -233,15 +263,21 @@ def cmd_essai(a):
     s.crawl_only_domains = tuple(dict.fromkeys(urlsplit(u).hostname for u in sites))
     s.crawl_max_pages_per_domain = a.pages_par_site
     core = _core()
+    from .settings_store import get_setting
+
+    if s.crawl_only_domains:  # sites des pages signalées manquantes lors des essais précédents
+        extra = get_setting(core.db, "essai.domaines_signales", []) or []
+        s.crawl_only_domains = tuple(dict.fromkeys([*s.crawl_only_domains, *extra]))
     from .bot.crawler import set_crawler_state
 
     import_cc, import_fw = a.import_cc, a.import_fineweb
     if a.grand_index:  # objectif d'environ 100 000 pages : grands sites français + pages variées
         import_cc, import_fw = import_cc or 600, import_fw or 60000
-    importing = bool((sites and import_cc) or import_fw)
+    populaires = a.populaires or (10000 if a.grand_index else 0)
+    importing = bool((sites and import_cc) or import_fw or populaires)
     if importing:
         def run_imports():
-            _essai_imports(core, sites, import_cc, import_fw)
+            _essai_imports(core, sites, import_cc, import_fw, populaires)
             print(f"\n[COQORIKO] Imports terminés : {core.db.scalar('SELECT COUNT(*) AS n FROM documents', default=0)} "
                   "pages dans l'index.\n", flush=True)
         # le moteur s'ouvre tout de suite ; les pages importées apparaissent au fil de l'eau
@@ -257,10 +293,10 @@ def cmd_essai(a):
     else:
         crawl = "exploration désactivée (--sans-exploration)"
     if importing:
-        crawl += ("\n                  + import en arrière-plan : "
-                  + (f"{import_cc} pages par site depuis Common Crawl" if sites and import_cc else "")
-                  + (" ; " if sites and import_cc and import_fw else "")
-                  + (f"{import_fw} pages de FineWeb-2" if import_fw else "")
+        parts = ([f"{import_cc} pages par site depuis Common Crawl"] if sites and import_cc else []) \
+            + ([f"{import_fw} pages de FineWeb-2"] if import_fw else []) \
+            + ([f"accueil des {populaires} sites les plus connus"] if populaires else [])
+        crawl += ("\n                  + import en arrière-plan : " + " ; ".join(parts)
                   + " (progression affichée ici ; vous pouvez chercher pendant ce temps)")
     print(f"""
 COQORIKO — mode essai
@@ -540,6 +576,8 @@ def main(argv=None):
     sp.add_argument("--grand-index", action="store_true",
                     help="objectif d'environ 100 000 pages : 600 pages par site (Common Crawl) + 60 000 pages FineWeb-2 ; "
                          "à utiliser avec --sites essai/sites-etendu.txt ; 6 à 8 Go, plusieurs heures")
+    sp.add_argument("--populaires", type=int, default=0, metavar="N",
+                    help="explorer la page d'accueil des N sites les plus cités du web (--grand-index : 10000)")
     sp.add_argument("--import-fineweb", type=int, default=0, metavar="N",
                     help="importer d'abord N pages françaises tirées au hasard dans FineWeb-2 (environ 60 Ko par page)")
     sp.set_defaults(f=cmd_essai)
@@ -552,6 +590,8 @@ def main(argv=None):
     sp.add_argument("--archive", help="collection Common Crawl (défaut : la plus récente), ex. CC-MAIN-2026-47")
     sp.add_argument("--fineweb", type=int, default=0, metavar="N", help="importer N pages françaises de FineWeb-2 (tirage au hasard)")
     sp.add_argument("--depuis", type=int, default=2022, help="FineWeb-2 : année de collecte minimale (défaut 2022)")
+    sp.add_argument("--populaires", type=int, default=0, metavar="N",
+                    help="explorer la page d'accueil des N sites les plus cités du web (moitié en .fr)")
     sp.set_defaults(f=cmd_importer)
     sp = sub.add_parser("avis", help="exporter les avis du mode essai")
     sp.add_argument("--dossier", default=".", help="dossier où écrire le rapport et le jeu de jugements")

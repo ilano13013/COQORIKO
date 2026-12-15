@@ -19,9 +19,11 @@ async function addMissing() {
   if (!u) return
   if (!/^https?:\/\//i.test(u)) u = 'https://' + u
   try {
-    await sendAvis({ q: props.query, url: u, kind: 'missing' })
+    const r = await sendAvis({ q: props.query, url: u, kind: 'missing' })
     missingUrl.value = ''
-    msg.value = 'Page attendue enregistrée.'
+    msg.value = r.exploration
+      ? 'Page attendue enregistrée et envoyée au robot : elle sera explorée dans les minutes qui viennent, avec la page d\'accueil du site, si le site l\'autorise (robots.txt). Relancez la recherche un peu plus tard.'
+      : 'Page attendue enregistrée.'
     emit('changed')
   } catch (e) {
     msg.value = e instanceof Error ? e.message : 'Échec de l\'enregistrement.'

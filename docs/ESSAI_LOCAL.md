@@ -127,6 +127,10 @@ dans `data\essai`. Au lancement suivant :
 - **FineWeb-2** est bien plus rapide (les pages arrivent par paquets de 100) ; le temps vient surtout de la
   vérification du robots.txt de chaque site, dont certains sont lents ou n'existent plus.
 - Les deux tournent en même temps : l'essentiel des 100 000 pages vient de FineWeb-2.
+- `essai-100k.bat` explore aussi la page d'accueil des 10 000 sites les plus connus (moitié en .fr) : les
+  recherches par nom de site (« outlook », « leboncoin ») fonctionnent après quelques dizaines de minutes.
+- **Une page manque ?** Signalez-la dans le bandeau « Mode essai » : elle part aussitôt dans la file du robot,
+  avec la page d'accueil de son site.
 
 ## 4 bis. Essayer le « moteur pour votre site »
 

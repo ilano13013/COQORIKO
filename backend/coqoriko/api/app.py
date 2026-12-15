@@ -271,7 +271,33 @@ def create_app(core: Core | None = None, with_crawler: bool = False) -> FastAPI:
             if not url:
                 raise HTTPException(422, "URL invalide")
             fb.record_missing(core.db, body.q, url, body.comment)
+            return {"ok": True, "exploration": _explore_now(url)}
         return {"ok": True}
+
+    def _explore_now(url: str) -> bool:
+        """Page signalée manquante : mise en tête de la file du robot avec la page d'accueil de son site,
+        même si le site ne figure pas dans la liste de l'essai (il y est ajouté, durablement)."""
+        from ..bot.crawler import Crawler
+        from ..bot.urls import domain_of
+        from ..settings_store import set_setting
+
+        d = domain_of(url)
+        if not d:
+            return False
+        if s.crawl_only_domains and d not in s.crawl_only_domains:
+            s.crawl_only_domains = (*s.crawl_only_domains, d)
+            extra = list(dict.fromkeys([*(get_setting(core.db, "essai.domaines_signales", []) or []), d]))
+            set_setting(core.db, "essai.domaines_signales", extra)
+        home = normalize_url(f"{url.split('://', 1)[0]}://{d}/")
+        targets = [u for u in dict.fromkeys([url, home]) if u]
+        c = Crawler(core.db, s, core.indexer)
+        c._load_domain_state()
+        c.add_urls([(u, 1.0, 0, "signalement", "page") for u in targets])
+        core.db.execute(
+            f"UPDATE frontier SET status = 'pending', next_fetch_at = 0, priority = 1.0 WHERE url IN ({core.db.in_clause(targets)}) "
+            "AND status IN ('done', 'error', 'gone', 'skipped', 'pending', 'waiting')", targets)
+        return bool(core.db.query_one(
+            f"SELECT url FROM frontier WHERE url IN ({core.db.in_clause(targets)}) AND status = 'pending'", targets))
 
     @app.get("/api/feedback", tags=["mode essai"], dependencies=[Depends(_trial_only)])
     def feedback_for_query(q: str = Query(..., min_length=1, max_length=500)):

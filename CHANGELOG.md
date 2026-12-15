@@ -14,6 +14,12 @@ Format inspiré de *Keep a Changelog* ; versionnage sémantique.
   (environ 1,2 Go de plus à chaque lancement) ; les sites Common Crawl déjà importés sont sautés.
 
 ### Ajouté
+- **Sites populaires** : page d'accueil des sites les plus cités du web, d'après le graphe des liens de
+  Common Crawl (classement trimestriel, lu par morceaux) ; moitié tous pays, moitié en .fr. Les recherches par
+  nom de site (« outlook », « leboncoin ») trouvent le site. `coqoriko importer --populaires N`,
+  `essai --populaires N` (10 000 avec `--grand-index`, en parallèle des autres imports).
+- Essai : une page signalée manquante part aussitôt dans la file du robot, avec la page d'accueil de son site,
+  même hors de la liste de sites de l'essai (domaine ajouté durablement).
 - **Moteur pour votre site** : espaces clients (migration 0005). La recherche est limitée aux domaines du client,
   filtrés avant la limite par terme pour qu'un petit site ne soit pas évincé par le reste de l'index.
   Widget `widget.js` (Shadow DOM, sans cookie ni stockage local), page hébergée `/site/{clé}`,

@@ -18,6 +18,6 @@ export async function fetchAvis(q: string): Promise<Avis[]> {
   return (await api<{ avis: Avis[] }>('/api/feedback', { params: { q } })).avis
 }
 
-export async function sendAvis(body: { q: string; url: string; kind?: 'result' | 'missing'; rank?: number; grade?: number; comment?: string }): Promise<void> {
-  await api('/api/feedback', { method: 'POST', body })
+export async function sendAvis(body: { q: string; url: string; kind?: 'result' | 'missing'; rank?: number; grade?: number; comment?: string }): Promise<{ ok: boolean; exploration?: boolean }> {
+  return await api<{ ok: boolean; exploration?: boolean }>('/api/feedback', { method: 'POST', body })
 }

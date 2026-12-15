@@ -158,3 +158,42 @@ async def import_fineweb(core, pages: int, min_year: int = 2022, seed: int | Non
         if out.get("indexees", 0) == 0:
             break  # plus rien d'acceptable (réseau coupé ?) : on s'arrête plutôt que de boucler
     return total
+
+
+async def import_homepages(core, hosts: list[str], concurrency: int = 32, label: str = "populaires",
+                           say: Callable[[str], None] = print) -> dict:
+    """Page d'accueil de chaque hôte, explorée en direct par COQORIKOBot (robots.txt respecté).
+    Une page par site : les liens ne sont pas suivis (profondeur maximale) et les plans de site sont ignorés.
+    Les pages déjà traitées lors d'un lancement précédent ne sont pas redemandées."""
+    from ..bot.crawler import Crawler
+
+    s = dataclasses.replace(core.settings, crawl_only_domains=())
+    crawler = Crawler(core.db, s, core.indexer)
+    crawler.discover_sitemaps = False
+    crawler._load_domain_state()
+    urls = [u for h in hosts if (u := normalize_url(h if "://" in h else f"https://{h}/"))]
+    crawler.add_urls([(u, 0.9, s.crawl_max_depth, label, "page") for u in urls])
+    rows: list[dict] = []
+    for i in range(0, len(urls), 500):
+        chunk = urls[i:i + 500]
+        rows += core.db.query("SELECT * FROM frontier WHERE url IN (%s) AND status IN ('pending', 'waiting')"
+                              % ",".join("?" * len(chunk)), tuple(chunk))
+    say(f"Sites populaires : {len(urls)} pages d'accueil, {len(rows)} à explorer (les autres sont déjà faites).")
+    sem = asyncio.Semaphore(concurrency)
+    done = 0
+
+    async def one(row: dict) -> None:
+        nonlocal done
+        async with sem:
+            await crawler.process(dict(row))
+        done += 1
+        if done % 500 == 0:
+            say(f"Sites populaires : {done}/{len(rows)} ({crawler.stats.indexed} indexées)")
+
+    try:
+        await asyncio.gather(*(one(r) for r in rows))
+    finally:
+        await crawler.fetcher.close()
+    core.search.clear_cache()
+    say(f"Sites populaires : terminé, {crawler.stats.indexed} pages d'accueil indexées.")
+    return {"source": label, "proposees": len(urls), "indexees": crawler.stats.indexed}
