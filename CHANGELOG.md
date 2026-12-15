@@ -4,6 +4,18 @@ Format inspiré de *Keep a Changelog* ; versionnage sémantique.
 
 ## [Non publié]
 
+### Modifié (design)
+- Pagination centrée et compacte : « 1 … 4 5 [6] 7 8 … 44 », flèches Précédent/Suivant masquées en première et
+  dernière page ; sur mobile, « Page X sur N » entre les deux flèches.
+- Résultats : le domaine n'est plus répété dans le chemin, chemin lisible (sans « _ ») ; compteur
+  « Environ N résultats · 12 ms » à côté des filtres.
+- Onglets : les catégories pas encore disponibles (Cartes, Shopping, Documents) ne sont plus affichées ;
+  plus d'étiquettes « BÊTA » visibles.
+- Mode essai : boutons Bon/Moyen/KO atténués jusqu'au survol du résultat (toujours visibles au clavier,
+  sur écran tactile et une fois notés) ; encadré d'essai plus sobre.
+- Accueil : halo discret, raccourcis Images, Actualités, Vidéos, IA (plus de raccourcis « Bientôt ») ;
+  page « aucun résultat » mise en carte.
+
 ### Corrigé
 - Essai, vitesse : FineWeb-2 (environ 100 pages/s à la source) tourne en même temps que Common Crawl au lieu
   d'attendre la fin des 200 sites ; 64 vérifications de robots.txt en parallèle (une seule requête par site).

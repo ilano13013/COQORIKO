@@ -49,7 +49,7 @@ async function addMissing() {
 </template>
 
 <style scoped>
-.trial { border: 1px dashed var(--accent); background: var(--accent-soft); border-radius: 12px; padding: .7rem .9rem; margin: 0 0 1rem; font-size: .88rem; }
+.trial { border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border)); border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 12px; padding: .65rem .9rem; margin: 0 0 1rem; font-size: .86rem; }
 .head { margin: 0 0 .5rem; }
 .miss { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .miss label { color: var(--fg-2); }

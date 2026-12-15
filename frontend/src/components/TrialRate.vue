@@ -28,7 +28,7 @@ function pick(g: number) {
 </script>
 
 <template>
-  <div class="rate" role="group" :aria-label="`Votre avis sur le résultat ${rank}`">
+  <div class="rate" :class="{ done: grade !== null || editing }" role="group" :aria-label="`Votre avis sur le résultat ${rank}`">
     <span class="lbl">Ce résultat :</span>
     <button v-for="g in [2, 1, 0]" :key="g" type="button" class="g" :class="[`g${g}`, { on: grade === g }]"
             :aria-pressed="grade === g" @click="pick(g)">{{ GRADE_LABELS[g] }}</button>
@@ -45,9 +45,14 @@ function pick(g: number) {
 </template>
 
 <style scoped>
-.rate { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .45rem; font-size: .82rem; }
+.rate { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .45rem; font-size: .8rem; transition: opacity .15s; }
+/* Sur ordinateur : discret tant qu'on ne survole pas le résultat (toujours visible au clavier et une fois noté). */
+@media (hover: hover) {
+  .rate:not(.done) { opacity: .35; }
+  .rate:hover, .rate:focus-within { opacity: 1; }
+}
 .lbl { color: var(--muted); margin-right: .1rem; }
-.g { border: 1px solid var(--border); background: var(--surface); color: var(--fg-2); border-radius: 999px; padding: .15rem .65rem; min-height: 28px; cursor: pointer; font-size: .82rem; }
+.g { border: 1px solid var(--border); background: transparent; color: var(--fg-2); border-radius: 999px; padding: .1rem .6rem; min-height: 26px; cursor: pointer; font-size: .78rem; transition: background .15s; }
 .g:hover { background: var(--surface-2); }
 .g2.on { background: var(--ok); border-color: var(--ok); color: #fff; }
 .g1.on { background: var(--warn); border-color: var(--warn); color: #fff; }

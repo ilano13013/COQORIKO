@@ -22,8 +22,8 @@ onMounted(async () => { une.value = await wikiUne() })
 const shortcuts = [
   { key: 'images', icon: 'image', to: '/recherche?type=images', ready: true },
   { key: 'news', icon: 'news', to: '/recherche?type=news', ready: true },
-  { key: 'maps', icon: 'map', to: null, ready: false },
-  { key: 'shopping', icon: 'bag', to: null, ready: false },
+  { key: 'videos', icon: 'video', to: '/recherche?type=videos', ready: true },
+  { key: 'ai', icon: 'sparkle', to: '/ai', ready: true, label: 'IA' },
 ] as const
 </script>
 
@@ -43,7 +43,7 @@ const shortcuts = [
       <ul class="shortcuts">
         <li v-for="s in shortcuts" :key="s.key">
           <RouterLink v-if="s.ready && s.to" :to="s.to" class="sc">
-            <span class="ic"><Icon :name="s.icon" :size="24" /></span><span>{{ t[s.key] }}</span>
+            <span class="ic"><Icon :name="s.icon" :size="24" /></span><span>{{ ('label' in s && s.label) || t[s.key] }}</span>
           </RouterLink>
           <span v-else class="sc off" aria-disabled="true" :title="t.soon">
             <span class="ic"><Icon :name="s.icon" :size="24" /></span><span>{{ t[s.key] }}</span>
@@ -105,7 +105,9 @@ const shortcuts = [
 
 <style scoped>
 .home { min-height: 100dvh; display: flex; flex-direction: column; }
-.hero { flex: 1; display: flex; flex-direction: column; align-items: center; padding: clamp(2rem, 9vh, 6rem) 1rem 3rem; }
+.hero { flex: 1; display: flex; flex-direction: column; align-items: center; padding: clamp(2rem, 9vh, 6rem) 1rem 3rem; position: relative; isolation: isolate; }
+.hero::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 60% 45% at 50% 32%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%); }
 .logo { margin-bottom: .5rem; }
 .slogan { font-size: clamp(1.35rem, 3.2vw, 1.7rem); color: var(--muted); margin: 1.4rem 0 1.8rem; letter-spacing: -.01em; }
 .box { width: min(640px, 100%); }
@@ -118,7 +120,8 @@ const shortcuts = [
 .sc:hover .ic { background: var(--accent-soft); }
 .sc.off { opacity: .55; cursor: default; }
 .sc .badge { position: absolute; top: -8px; right: -12px; font-size: .58rem; }
-.ic { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: var(--surface-2); color: var(--accent); transition: background .15s; }
+.ic { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); color: var(--accent); box-shadow: 0 1px 2px rgb(16 24 40 / 5%); transition: background .15s, transform .15s, box-shadow .15s; }
+.sc:hover .ic { transform: translateY(-2px); box-shadow: 0 6px 16px rgb(16 24 40 / 10%); }
 .privacy { display: flex; align-items: center; gap: .6rem; margin-top: 3rem; color: var(--muted); font-size: 1.02rem; }
 .privacy :deep(svg) { color: var(--accent); }
 .stats { font-size: .82rem; margin-top: .5rem; }

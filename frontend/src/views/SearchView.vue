@@ -105,6 +105,18 @@ const related = computed(() => {
   const panel = wiki.value.panel?.title
   return wiki.value.results.map((w) => w.title).filter((t) => t !== panel && t.toLowerCase() !== q.value.toLowerCase()).slice(0, 6)
 })
+// Numéros de page compacts : 1 … 4 5 [6] 7 8 … 20
+const pageItems = computed<(number | '…')[]>(() => {
+  const n = pages.value, cur = page.value, out: (number | '…')[] = []
+  const lo = Math.max(2, cur - 2), hi = Math.min(n - 1, cur + 2)
+  out.push(1)
+  if (lo > 2) out.push(lo === 3 ? 2 : '…')
+  for (let p = lo; p <= hi; p++) out.push(p)
+  if (hi < n - 1) out.push(hi === n - 2 ? n - 1 : '…')
+  if (n > 1) out.push(n)
+  return out
+})
+function pathOf(url: string) { return displayUrl(url).slice(1).map((p) => p.replace(/[_+]/g, ' ')).join(' › ') }
 function initial(d: string) { return d.replace(/^www\./, '').charAt(0).toUpperCase() }
 function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCodeAt(0)) % 360; return h }
 </script>
@@ -124,11 +136,10 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
       </div>
       <nav class="tabs" aria-label="Catégories">
         <template v-for="tb in tabs" :key="tb.key">
-          <button v-if="tb.ready" class="tab" :class="{ on: vertical === tb.type }" :aria-current="vertical === tb.type ? 'page' : undefined"
+          <button v-if="tb.ready" class="tab" :class="{ on: vertical === tb.type }" :title="tb.beta ? `${tb.label()} (${t.beta})` : undefined" :aria-current="vertical === tb.type ? 'page' : undefined"
                   @click="nav({ type: tb.type === 'web' ? undefined : tb.type!, page: undefined })">
-            {{ tb.label() }}<span v-if="tb.beta" class="sup">{{ t.beta }}</span>
+            {{ tb.label() }}<span v-if="tb.beta" class="sr-only"> ({{ t.beta }})</span>
           </button>
-          <span v-else class="tab off" aria-disabled="true" :title="t.soon">{{ tb.label() }}<span class="sup">{{ t.soon }}</span></span>
         </template>
       </nav>
     </header>
@@ -164,7 +175,8 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
         <div class="colmain">
         <p v-if="!data.results.length && wikiItems.length" class="muted gap">L'index COQORIKO n'a pas encore de page pour cette recherche : voici les articles de Wikipédia.</p>
         <div v-else-if="!data.results.length" class="empty">
-          <p><b>{{ t.noResults }}</b></p>
+          <div class="empty-ic" aria-hidden="true"><Icon name="search" :size="28" /></div>
+          <p class="empty-t"><b>{{ t.noResults }}</b></p>
           <ul class="muted">
             <li>Vérifiez l'orthographe ou essayez des mots plus généraux.</li>
             <li>L'index COQORIKO est en construction : il ne couvre pas encore tout le web.</li>
@@ -199,7 +211,7 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
                    @error="failedIcons.add(r.domain)" @load="($event.target as HTMLImageElement).naturalWidth === 0 && failedIcons.add(r.domain)" />
               <span v-else class="mono" :style="{ background: `hsl(${hue(r.domain)} 55% 45%)` }" aria-hidden="true">{{ initial(r.domain) }}</span>
               <div class="srctxt"><span class="dom">{{ r.domain.replace(/^www\./, '') }}</span>
-                <span class="crumbs">{{ displayUrl(r.url).join(' › ') }}</span></div>
+                <span v-if="pathOf(r.url)" class="crumbs">{{ pathOf(r.url) }}</span></div>
               <button class="more" :aria-label="`${t.report} : ${r.title}`" :title="t.report" @click="reportUrl = r.url"><Icon name="dots" :size="18" /></button>
             </div>
             <h3 class="ttl"><a :href="r.url" :target="prefs.newTab ? '_blank' : undefined" rel="noopener noreferrer">
@@ -238,12 +250,18 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
         </ol>
 
         <nav v-if="pages > 1 && vertical !== 'images'" class="pager" aria-label="Pagination">
-          <button class="btn btn-sm" :disabled="page <= 1" @click="nav({ page: String(page - 1) })">{{ t.prev }}</button>
-          <template v-for="p in pages" :key="p">
-            <button v-if="Math.abs(p - page) < 4 || p === 1 || p === pages" class="pg" :class="{ on: p === page }"
-                    :aria-current="p === page ? 'page' : undefined" @click="nav({ page: String(p) })">{{ p }}</button>
-          </template>
-          <button class="btn btn-sm" :disabled="page >= pages" @click="nav({ page: String(page + 1) })">{{ t.next }}</button>
+          <button class="pn" :class="{ ghost: page <= 1 }" :disabled="page <= 1" :aria-hidden="page <= 1 || undefined"
+                  @click="nav({ page: String(page - 1) })"><Icon name="chev-left" :size="18" /><span>{{ t.prev }}</span></button>
+          <ol class="pgs">
+            <li v-for="(p, i) in pageItems" :key="`${p}-${i}`">
+              <span v-if="p === '…'" class="gap-dots" aria-hidden="true">…</span>
+              <button v-else class="pg" :class="{ on: p === page }" :aria-label="`Page ${p}`"
+                      :aria-current="p === page ? 'page' : undefined" @click="nav({ page: String(p) })">{{ p }}</button>
+            </li>
+          </ol>
+          <span class="pgm" aria-hidden="true">{{ t.pageOf(page, pages) }}</span>
+          <button class="pn" :class="{ ghost: page >= pages }" :disabled="page >= pages" :aria-hidden="page >= pages || undefined"
+                  @click="nav({ page: String(page + 1) })"><span>{{ t.next }}</span><Icon name="chev-right" :size="18" /></button>
         </nav>
 
         <section v-if="related.length && vertical === 'web'" class="related" aria-labelledby="rel-t">
@@ -274,15 +292,15 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
 .ib { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer; }
 .ib:hover { background: var(--surface-2); }
 .tabs { display: flex; gap: .2rem; overflow-x: auto; padding: 0 clamp(.75rem, 3vw, 1.5rem); padding-left: calc(clamp(.75rem, 3vw, 1.5rem) + 160px); scrollbar-width: none; }
-.tab { border: 0; background: transparent; padding: .65rem .8rem; color: var(--muted); font-weight: 600; font-size: .92rem; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+.tab { border: 0; background: transparent; padding: .65rem .85rem; color: var(--muted); font-weight: 600; font-size: .92rem; cursor: pointer; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; white-space: nowrap; transition: color .15s, border-color .15s, background .15s; }
+.tab:hover { background: var(--surface-2); }
 .tab:hover { color: var(--fg); }
 .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
-.tab.off { opacity: .5; cursor: default; }
-.sup { font-size: .6rem; margin-left: .3rem; vertical-align: super; text-transform: uppercase; letter-spacing: .03em; }
 .main { flex: 1; width: 100%; max-width: 1180px; padding: 1rem clamp(.75rem, 3vw, 1.5rem) 3rem; margin-left: calc(clamp(.75rem, 3vw, 1.5rem) + 160px); }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .8rem; }
-.sel { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: .35rem .8rem; font-size: .85rem; color: var(--fg-2); min-height: 36px; }
-.meta { margin: 0 0 0 auto; color: var(--muted); font-size: .85rem; }
+.sel { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: .35rem .8rem; font-size: .85rem; color: var(--fg-2); min-height: 36px; cursor: pointer; transition: border-color .15s, background .15s; }
+.sel:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.meta { margin: 0 0 0 .4rem; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
 .spell { font-size: 1.05rem; margin: .2rem 0 1rem; }
 .results { list-style: none; margin: 0; padding: 0; }
 .cols { display: grid; grid-template-columns: minmax(0, 680px) minmax(0, 380px); gap: 3.5rem; align-items: start; }
@@ -299,13 +317,15 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
 .wdesc { margin: .1rem 0 0; font-size: .85rem; color: var(--muted); }
 .wthumb { width: 92px; height: 92px; object-fit: cover; border-radius: 10px; flex-shrink: 0; background: var(--surface-2); }
 .wsrc { font-size: .75rem; margin: .4rem 0 .5rem; }
-.res { padding: 1rem 0 1.15rem; }
+.res { padding: 1rem 0 1.2rem; position: relative; }
+@media (hover: hover) { .res:hover :deep(.rate) { opacity: 1; } }
 .src { display: flex; align-items: center; gap: .7rem; margin-bottom: .35rem; }
 .fav, .mono { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; background: var(--surface-2); border: 1px solid var(--border); padding: 4px; object-fit: contain; }
 .mono { display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .8rem; border: 0; padding: 0; }
 .srctxt { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
 .dom { font-size: .9rem; color: var(--fg); }
-.crumbs { font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
+.crumbs { font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: min(60vw, 520px); }
+.dom { font-weight: 500; }
 .more { margin-left: auto; border: 0; background: transparent; color: var(--muted); width: 34px; height: 34px; border-radius: 50%; cursor: pointer; }
 .more:hover { background: var(--surface-2); color: var(--fg); }
 .ttl { margin: 0; font-size: 1.22rem; font-weight: 600; line-height: 1.3; letter-spacing: -.005em; }
@@ -315,12 +335,21 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
 .snip { margin: .3rem 0 0; color: var(--fg-2); font-size: .97rem; }
 .snip b { color: var(--fg); font-weight: 600; }
 .date { color: var(--muted); }
-.empty { padding: 1rem 0 2rem; }
-.empty ul { padding-left: 1.2rem; }
-.pager { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; margin: 1.5rem 0; }
-.pg { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; cursor: pointer; color: var(--link); font-weight: 600; }
-.pg.on { background: var(--accent); color: var(--accent-fg); }
-.pg:hover:not(.on) { background: var(--surface-2); }
+.empty { padding: 1.5rem 1.5rem 1.2rem; margin: .5rem 0 1.5rem; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.empty-ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); margin-bottom: .6rem; }
+.empty-t { font-size: 1.1rem; margin: 0 0 .4rem; }
+.empty ul { padding-left: 1.2rem; margin: 0; line-height: 1.8; }
+.pager { display: flex; align-items: center; justify-content: center; gap: .5rem; margin: 2.2rem 0 1rem; padding-top: 1.4rem; border-top: 1px solid var(--border); }
+.pgs { display: flex; align-items: center; gap: .25rem; list-style: none; margin: 0; padding: 0; }
+.pg { min-width: 40px; height: 40px; padding: 0 .55rem; border-radius: 12px; border: 1px solid transparent; background: transparent; cursor: pointer; color: var(--fg-2); font-weight: 600; font-size: .95rem; font-variant-numeric: tabular-nums; transition: background .15s, color .15s, border-color .15s; }
+.pg:hover:not(.on) { background: var(--surface-2); color: var(--accent); }
+.pg.on { background: var(--accent); color: var(--accent-fg); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent); cursor: default; }
+.pg:focus-visible, .pn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gap-dots { display: inline-grid; place-items: center; width: 28px; height: 40px; color: var(--muted); letter-spacing: .05em; user-select: none; }
+.pn { display: inline-flex; align-items: center; gap: .3rem; height: 40px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--accent); font-weight: 600; font-size: .9rem; cursor: pointer; transition: background .15s, border-color .15s; }
+.pn:hover:not(:disabled) { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.pn.ghost { visibility: hidden; }
+.pgm { display: none; color: var(--fg-2); font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .related h2 { font-size: 1.1rem; margin: 2rem 0 .8rem; }
 .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .5rem; }
 .chip { display: flex; gap: .6rem; align-items: center; background: var(--surface-2); border-radius: 999px; padding: .6rem 1rem; color: var(--fg); font-weight: 600; font-size: .93rem; }
@@ -352,5 +381,9 @@ function hue(d: string) { let h = 0; for (const c of d) h = (h * 31 + c.charCode
   .sbw { order: 3; flex-basis: 100%; max-width: none; }
   .ttl { font-size: 1.1rem; }
   .meta { margin-left: 0; width: 100%; }
+  .pgs { display: none; }
+  .pgm { display: inline; flex: 1; text-align: center; }
+  .pager { justify-content: space-between; }
+  .pn.ghost { visibility: hidden; }
 }
 </style>
